@@ -1,0 +1,3397 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#07141C">
+<title>크리스마스 게임</title>
+<style>
+/*
+  이 페이지가 무엇일 수 있는지 셋 (재료도 색도 다르게):
+    1) 눈 내리는 밤 소나무 숲 아래 놓인 크림슨 봉투 — 금박 봉인을 떼고 봉투를 열면 안에서 크림빛 코튼지 엽서가 스르륵 올라온다.
+    2) 설원으로 꽉 찬 유리 스노우 글로브 — 구슬 안 마을 위로 선물 상자가 눈처럼 내리고, 손으로 구슬을 돌린다.
+    3) 트리에 매단 금속·금박 오너먼트 한 벌 — 차가운 반사 금속과 번쩍이는 금가루, 은빛 바탕.
+  이 요청에 맞는 것: 1) 겨울 밤 숲 아래 놓인 크림슨 봉투와 그 안의 크림빛 코튼지 엽서.
+        게임도 같은 밤하늘을 캔버스로 쓰고, 엽서는 봉투에서 3D로 펼쳐져 화면 가운데를 종이로 채운다.
+  바탕색: 짙은 겨울 밤 숲 — 위는 밤하늘 남청 #07141C, 아래는 소나무 숲 초록 #061813 으로 흐르는 세로 그라데이션.
+  놓임: 화면 가운데 한 줄기(최대 480px). 타이틀은 봉투 하나를 크게, 게임은 하늘·소나무 실루엣·눈 언덕 위로 선물이 내리고
+        맨 아래 빨간 산타 자루, 엽서는 크림 종이 한 장이 화면을 채우고 그 위에 금박 테두리·우표·눈 마을 그림·손글씨가 놓인다.
+        PC(넓은 화면)에서는 밤하늘이 양옆으로 넓게 펼쳐지고 그 가운데에 같은 줄기가 놓인다.
+  구형 WebView 배려: CSS 변수·grid·gap·clamp·blur·async/await 미사용, ES5 문법.
+*/
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none !important}
+html,body{height:100%;margin:0;padding:0}
+body{
+  background-color:#07141C;
+  background-image:linear-gradient(180deg,#07141C 0%,#0A1B2B 34%,#0B241E 70%,#061813 100%);
+  background-attachment:fixed;
+  color:#F6E7C8;
+  font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Malgun Gothic",sans-serif;
+  font-size:15px; line-height:1.5;
+  word-break:keep-all; overflow-wrap:break-word;
+  overflow:hidden;
+  -webkit-font-smoothing:antialiased;
+  -webkit-text-size-adjust:100%;
+}
+button{font-family:inherit;color:inherit}
+h1,h2,p{margin:0}
+:focus-visible{outline:2px solid #F3D48A;outline-offset:2px}
+
+#snow{position:fixed;left:0;top:0;width:100%;height:100%;z-index:0;pointer-events:none;display:block}
+#app{position:relative;z-index:1;width:100%;max-width:480px;height:100%;margin:0 auto;overflow:hidden}
+
+/* ---------- 화면 전환 ---------- */
+.screen{
+  position:absolute;left:0;top:0;right:0;bottom:0;
+  display:flex;flex-direction:column;
+  opacity:0;visibility:hidden;
+  transition:opacity .4s ease, visibility 0s linear .4s;
+}
+.screen.is-on{opacity:1;visibility:visible;transition:opacity .4s ease}
+
+/* ---------- 소리 버튼 ---------- */
+.mute{
+  position:absolute;z-index:40;top:calc(12px + env(safe-area-inset-top));right:12px;
+  width:44px;height:44px;border-radius:50%;
+  border:1px solid rgba(246,231,200,.28);background:rgba(7,20,28,.5);color:#F6E7C8;
+  display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;
+  transition:background .2s ease, transform .12s ease;
+}
+.mute:active{transform:scale(.92)}
+.mute svg{width:22px;height:22px;display:block}
+.mute .m-off{display:none}
+.mute.is-muted .m-on{display:none}
+.mute.is-muted .m-off{display:block}
+.mute.is-muted{color:#9FB0AD}
+
+/* ---------- 버튼 ---------- */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;text-align:center;
+  font-family:inherit;font-weight:700;font-size:16px;line-height:1.25;
+  border-radius:16px;border:1px solid transparent;cursor:pointer;text-decoration:none;
+  padding:0 18px;min-height:48px;
+  transition:transform .12s ease, box-shadow .2s ease, background .2s ease;
+  -webkit-appearance:none;appearance:none;
+}
+.btn:active{transform:scale(.975)}
+.btn svg{width:20px;height:20px;margin-right:8px;flex:0 0 auto}
+.btn-big{min-height:56px;font-size:17px;width:100%}
+.btn-gold{
+  background-image:linear-gradient(180deg,#F0CE83 0%,#D6A64C 100%);
+  color:#2A1B06;
+  box-shadow:0 10px 26px rgba(203,155,66,.32), inset 0 1px 0 rgba(255,255,255,.45);
+}
+.btn-gold:active{box-shadow:0 4px 14px rgba(203,155,66,.3)}
+.btn-line{
+  background:rgba(246,231,200,.06);border-color:rgba(246,231,200,.32);
+  color:#F3E3C0;min-height:46px;font-size:15px;font-weight:600;
+}
+.btn-crimson{
+  background-image:linear-gradient(180deg,#A8283A 0%,#84182A 100%);
+  color:#FDF1DC;
+  box-shadow:0 10px 24px rgba(120,20,35,.35), inset 0 1px 0 rgba(255,255,255,.2);
+}
+.btn-block{width:100%}
+.btn-row{display:flex;margin-top:10px}
+.btn-row .btn{flex:1;min-width:0}
+.btn-row .btn + .btn{margin-left:10px}
+.btn-link{
+  background:none;border:0;padding:12px 14px;min-height:44px;cursor:pointer;
+  color:#D9C69A;font-family:inherit;font-size:14.5px;font-weight:600;
+  text-decoration:underline;
+}
+
+/* ---------- ① Step 1: 캐릭터 고르기 ---------- */
+#scr-title{
+  align-items:center;text-align:center;justify-content:flex-start;
+  padding:calc(56px + env(safe-area-inset-top)) 20px calc(26px + env(safe-area-inset-bottom));
+  overflow-y:auto;-webkit-overflow-scrolling:touch;
+}
+.title-top{width:100%;margin:auto auto 0;flex:0 0 auto}
+.title-en{
+  font-family:"Bodoni Moda","Times New Roman",serif;font-weight:600;
+  font-size:42px;line-height:1.05;letter-spacing:.01em;
+  color:#F8E8C2;text-shadow:0 2px 24px rgba(244,200,120,.28);
+}
+.title-kr{
+  font-family:Hahmlet,serif;font-weight:500;font-size:15px;letter-spacing:.16em;
+  color:#D9C69A;margin-top:10px;
+}
+.step-q{
+  font-family:Jua,Hahmlet,serif;font-weight:600;font-size:27px;line-height:1.3;
+  color:#F8E8C2;margin-top:16px;text-shadow:0 2px 18px rgba(244,200,120,.25);
+}
+.step-sub{font-size:16px;color:#B7C8C3;margin-top:4px}
+.char-row{display:flex;justify-content:center;width:100%;max-width:352px;margin:12px auto 0;flex:0 0 auto}
+.char-card{
+  flex:1;min-width:0;max-width:172px;min-height:198px;cursor:pointer;padding:8px 8px 10px;
+  border-radius:22px;border:2px solid rgba(246,231,200,.22);
+  background-color:#0D2530;background-image:linear-gradient(180deg,#122E3B 0%,#0A201B 100%);
+  color:#F6E7C8;font-family:inherit;
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-end;
+  transition:border-color .2s ease, box-shadow .2s ease, transform .12s ease;
+  -webkit-appearance:none;appearance:none;
+}
+.char-card + .char-card{margin-left:10px}
+.char-card:active{transform:scale(.97)}
+.char-card.is-on{
+  border-color:#F3D48A;box-shadow:0 0 0 3px rgba(243,212,138,.24),0 0 28px rgba(243,212,138,.38);
+  background-image:linear-gradient(180deg,#1C3E4C 0%,#10291F 100%);
+}
+.char-art{display:block;width:100%;max-width:118px;margin:0 auto 4px}
+.char-art svg{width:100%;height:auto;display:block}
+.char-name{display:block;font-family:Jua,Hahmlet,serif;font-size:19px;font-weight:600;color:#F8E8C2}
+.char-card.is-on .char-name{color:#FFE3A0}
+.char-pick{
+  display:none;font-size:12.5px;font-weight:700;color:#7A5620;background:#F3D48A;
+  border-radius:999px;padding:1px 9px;margin-top:4px;line-height:1.6;
+}
+.char-card.is-on .char-pick{display:inline-block}
+#btnCharNext{margin-top:14px;width:100%;max-width:352px}
+.title-hint{font-size:15.5px;color:#B7C8C3;margin:10px 0 4px;line-height:1.45}
+#btnEditTitle{margin-top:2px;margin-bottom:auto;width:100%;max-width:352px}
+.btn[disabled]{opacity:.42;box-shadow:none;cursor:default}
+.btn[disabled]:active{transform:none}
+
+/* ---------- ② 산타의 부탁(Step 2) · ④ 산타의 선물(Step 4) ---------- */
+#scr-santa, #scr-thanks{
+  align-items:center;text-align:center;justify-content:space-between;
+  padding:calc(58px + env(safe-area-inset-top)) 20px calc(28px + env(safe-area-inset-bottom));
+  overflow-y:auto;-webkit-overflow-scrolling:touch;
+}
+.talk-stage{width:100%;max-width:360px;margin:0 auto;flex:0 0 auto;display:flex;flex-direction:column;align-items:center}
+.bubble{
+  position:relative;background-color:#FBF3E2;color:#2C241D;border-radius:20px;
+  padding:15px 18px;max-width:330px;font-family:Hahmlet,serif;font-weight:600;
+  font-size:18px;line-height:1.55;box-shadow:0 12px 30px rgba(0,0,0,.35);
+  animation:popIn .45s cubic-bezier(.2,1.25,.4,1) both;
+}
+.bubble:after{
+  content:"";position:absolute;left:50%;bottom:-12px;margin-left:-10px;
+  border-left:10px solid transparent;border-right:10px solid transparent;border-top:12px solid #FBF3E2;
+}
+.santa-row{display:flex;align-items:flex-end;justify-content:center;width:100%;margin-top:14px}
+.santa-art{width:58%;max-width:210px;flex:0 0 auto}
+.santa-art svg{width:100%;height:auto;display:block}
+.mini-char{width:82px;margin-left:4px;padding-bottom:6px;flex:0 0 auto}
+.mini-char svg{width:100%;height:auto;display:block}
+.santa-thanks-art{width:68%;max-width:236px;margin-top:16px}
+.talk-bottom{width:100%;max-width:352px;margin:14px auto 0;flex:0 0 auto}
+.btn-tall{flex-direction:column;min-height:62px}
+.btn-line1{display:block;font-size:17px;font-weight:700;line-height:1.25}
+.btn-line2{display:block;font-size:14px;font-weight:700;opacity:.78;letter-spacing:.08em;margin-top:3px}
+.tap-hint{font-size:15px;color:#B7C8C3;margin-top:8px}
+
+/* ---------- ② Step 2: 게임 방법 카드 ---------- */
+.howto{
+  width:100%;max-width:352px;margin:12px auto 0;flex:0 0 auto;text-align:left;
+  background:rgba(8,26,34,.74);border:1px solid rgba(246,231,200,.2);border-radius:18px;
+  padding:10px 14px 11px;box-shadow:0 12px 28px rgba(0,0,0,.28);
+}
+.howto-title{
+  font-family:Jua,Hahmlet,serif;font-weight:600;font-size:17px;line-height:1.3;
+  color:#F3D48A;text-align:center;margin-bottom:6px;letter-spacing:.02em;
+}
+.howto-list{list-style:none;margin:0;padding:0}
+.howto-item{display:flex;align-items:center;min-height:34px;padding:1px 0}
+.howto-ico{flex:0 0 auto;width:30px;height:30px;margin-right:9px}
+.howto-ico svg{width:100%;height:100%;display:block}
+.howto-name{flex:1 1 auto;min-width:0;font-size:17px;font-weight:700;color:#F6E7C8}
+.howto-val{flex:0 0 auto;margin-left:6px;font-size:15px;font-weight:700;border-radius:999px;padding:1px 9px;line-height:1.6}
+.howto-plus{color:#2A1B06;background:#F3D48A}
+.howto-minus{color:#FFF4EC;background:#B4322B}
+.howto-warn{flex:0 0 auto;margin-left:6px;font-size:15px;font-weight:700;color:#8FD4FF}
+.howto-move{
+  display:flex;align-items:center;margin-top:8px;padding-top:8px;
+  border-top:1px solid rgba(246,231,200,.16);
+  font-size:16px;font-weight:700;color:#F6E7C8;
+}
+.howto-move svg{flex:0 0 auto;width:38px;height:17px;margin-right:7px;display:block;color:#F3D48A}
+.howto-keys{font-size:14.5px;color:#A9BCBA;margin:3px 0 0 47px;line-height:1.4}
+
+/* ---------- ⑤ Step 5: 선물 터치 ---------- */
+#scr-gift{
+  align-items:center;text-align:center;justify-content:center;
+  padding:calc(60px + env(safe-area-inset-top)) 20px calc(40px + env(safe-area-inset-bottom));
+}
+.gift-q{
+  font-family:Jua,Hahmlet,serif;font-weight:600;font-size:26px;line-height:1.3;
+  color:#F8E8C2;text-shadow:0 2px 18px rgba(244,200,120,.28);flex:0 0 auto;
+}
+.gift-stage{
+  position:relative;width:100%;max-width:340px;height:300px;margin:10px auto 0;flex:0 0 auto;
+  display:flex;align-items:center;justify-content:center;
+}
+.gift-glow{
+  position:absolute;left:50%;top:50%;width:280px;height:280px;margin-left:-140px;margin-top:-140px;
+  border-radius:50%;pointer-events:none;
+  background-image:radial-gradient(circle, rgba(244,205,120,.42) 0%, rgba(244,205,120,.14) 45%, rgba(244,205,120,0) 70%);
+  animation:glowPulse 2s ease-in-out infinite;
+}
+.gift-box{
+  position:relative;display:block;width:200px;height:200px;min-width:44px;min-height:44px;
+  padding:0;border:0;background:none;cursor:pointer;-webkit-appearance:none;appearance:none;
+  animation:giftBounce 1.25s ease-in-out infinite;
+}
+.gift-box svg{width:100%;height:100%;display:block;overflow:visible}
+.gift-lid{
+  transition:transform .38s cubic-bezier(.2,1.4,.4,1);
+  -webkit-transform-origin:110px 92px;transform-origin:110px 92px;
+}
+.gift-rays{opacity:0;transition:opacity .3s ease}
+#scr-gift.is-open .gift-lid{transform:translate(26px,-58px) rotate(24deg)}
+#scr-gift.is-open .gift-rays{opacity:1}
+#scr-gift.is-open .gift-box{animation:giftPop .4s ease-out both}
+#scr-gift.is-open .gift-glow{animation:none}
+#fxCanvas{position:absolute;left:0;top:0;width:100%;height:100%;display:block;pointer-events:none}
+.gift-hint{font-size:15.5px;color:#B7C8C3;margin-top:2px;flex:0 0 auto}
+@keyframes giftBounce{0%,100%{transform:translateY(0) rotate(-1.5deg)}50%{transform:translateY(-12px) rotate(1.5deg)}}
+@keyframes giftPop{0%{transform:scale(1)}45%{transform:scale(1.12)}100%{transform:scale(1.04)}}
+@keyframes glowPulse{0%,100%{opacity:.55;transform:scale(.94)}50%{opacity:1;transform:scale(1.04)}}
+@keyframes popIn{0%{opacity:0;transform:translateY(10px) scale(.94)}100%{opacity:1;transform:none}}
+@media (max-width:360px){
+  .title-en{font-size:36px}
+  .title-kr{font-size:14.5px}
+  .step-q{font-size:23px}
+  .char-card{min-height:176px}
+}
+@media (max-height:700px){
+  #scr-title{padding-top:calc(42px + env(safe-area-inset-top));padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+  .title-en{font-size:34px}
+  .step-q{font-size:22px;margin-top:8px}
+  .char-card{min-height:168px}
+  .char-art{max-width:96px}
+  .santa-art{max-width:156px}
+  .mini-char{width:62px}
+  .santa-thanks-art{max-width:190px}
+  .bubble{font-size:16px;padding:12px 15px}
+  .gift-stage{height:250px}
+  .gift-box{width:176px;height:176px}
+  .howto{margin-top:8px;padding:8px 12px 9px}
+  .howto-title{font-size:16px;margin-bottom:4px}
+  .howto-item{min-height:30px}
+  .howto-ico{width:26px;height:26px;margin-right:7px}
+  .howto-name{font-size:15.5px}
+  .howto-val{font-size:14px}
+  .howto-warn{font-size:14px}
+  .howto-move{font-size:15px;margin-top:5px;padding-top:5px}
+  .howto-keys{font-size:13.5px;margin-left:40px}
+  .talk-bottom{margin-top:10px}
+  .step-sub{font-size:15px}
+  .title-hint{font-size:14.5px}
+  .game-tip{font-size:14px}
+  .hud-label{font-size:13.5px}
+  .tap-hint{font-size:14.5px}
+  .gift-hint{font-size:15px}
+  .over-sub{font-size:15px}
+}
+
+/* ---------- ② 게임 ---------- */
+#scr-game{padding:0}
+.hud{flex:0 0 auto;padding:calc(14px + env(safe-area-inset-top)) 66px 4px 18px}
+.hud-row{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px}
+.hud-label{font-size:14px;font-weight:600;color:#A9BCBA;margin-right:8px}
+.hud-score{font-family:Hahmlet,serif;font-weight:700;font-size:22px;color:#F8E8C2}
+.hud-right{display:flex;align-items:center;color:#F3D793;font-weight:700;font-size:18px}
+.hud-right svg{width:17px;height:17px;margin-right:5px;display:block}
+.hud-time{display:inline-block}
+.hud-time.is-low{color:#FFA38E}
+.hud-track{
+  height:10px;border-radius:5px;background:rgba(246,231,200,.14);overflow:hidden;
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.35);
+}
+.hud-fill{
+  height:100%;width:0%;border-radius:5px;
+  background-image:linear-gradient(90deg,#D9A64B 0%,#F6D68C 100%);
+  box-shadow:0 0 12px rgba(246,214,140,.55);
+  transition:width .25s ease;
+}
+.game-tip{flex:0 0 auto;font-size:15px;color:#9FB3B0;padding:8px 66px 4px 18px;line-height:1.4}
+.game-stage{position:relative;flex:1 1 auto;min-height:0;margin-top:2px}
+#gameCanvas{position:absolute;left:0;top:0;width:100%;height:100%;display:block;touch-action:none;cursor:ew-resize}
+.win-flash{
+  position:absolute;left:0;top:0;right:0;bottom:0;z-index:4;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  pointer-events:none;text-align:center;padding-bottom:40px;
+  animation:wfPop .7s cubic-bezier(.2,1.3,.4,1) both;
+}
+.wf-big{
+  font-family:Hahmlet,serif;font-weight:700;font-size:40px;color:#F8E8C2;
+  text-shadow:0 3px 24px rgba(240,196,110,.6), 0 2px 0 rgba(60,20,10,.4);
+}
+.wf-sub{font-family:Hahmlet,serif;font-size:17px;color:#F3D48A;margin-top:6px;letter-spacing:.1em}
+@keyframes wfPop{0%{opacity:0;transform:scale(.72)}100%{opacity:1;transform:scale(1)}}
+.over-panel{
+  position:absolute;left:0;top:0;right:0;bottom:0;z-index:5;
+  background:rgba(4,12,16,.74);
+  display:flex;align-items:center;justify-content:center;padding:20px;
+}
+.over-card{
+  width:100%;max-width:330px;text-align:center;
+  background-image:linear-gradient(180deg,#102A36 0%,#0B201C 100%);
+  border:1px solid rgba(246,231,200,.22);border-radius:24px;
+  padding:24px 22px 14px;box-shadow:0 24px 60px rgba(0,0,0,.5);
+  animation:wfPop .4s cubic-bezier(.2,1.2,.4,1) both;
+}
+.over-card > svg{width:56px;height:56px;display:block;margin:0 auto 10px}
+.over-title{font-family:Hahmlet,serif;font-size:23px;font-weight:700;color:#F8E8C2;margin-bottom:6px}
+.over-sub{font-size:16px;color:#B7C8C3;margin-bottom:20px;line-height:1.5}
+
+/* ---------- ③ 6단계 손글씨 편지 (오프닝: 봉투 → 편지 꺼내기 → 펼치기 → 필기) ---------- */
+.card-scroll{
+  position:absolute;left:0;top:0;right:0;bottom:0;
+  overflow-y:auto;-webkit-overflow-scrolling:touch;
+  display:flex;flex-direction:column;align-items:center;
+  padding:calc(60px + env(safe-area-inset-top)) 16px calc(96px + env(safe-area-inset-bottom));
+}
+.card-stage,
+.letter-stage{position:relative;width:100%;max-width:372px;display:flex;justify-content:center;flex:0 0 auto}
+.card-hold{width:100%}
+.letter-card{
+  position:relative;width:100%;border-radius:14px;overflow:hidden;
+  background-color:#FBF6EC;
+  box-shadow:0 26px 60px rgba(0,0,0,.55), inset 0 2px 0 rgba(255,255,255,.35);
+  border:1px solid rgba(255,255,255,.35);
+}
+#letterCanvas{display:block;width:100%;height:auto;background-color:#FBF6EC}
+.letter-actions{
+  width:100%;max-width:372px;margin-top:16px;flex:0 0 auto;
+  opacity:0;transform:translateY(10px);
+  transition:opacity .5s ease, transform .5s ease;
+}
+#scr-card.phase-reveal .letter-actions{opacity:1;transform:none}
+.letter-actions .btn{font-size:15px;padding:0 10px;min-height:48px}
+.letter-actions .btn-dl{width:100%;margin-top:10px;color:#F0DDAF}
+
+/* ---------- ④ 꾸미기 패널 ---------- */
+.sheet{position:fixed;left:0;top:0;right:0;bottom:0;z-index:70;display:flex;align-items:flex-end;justify-content:center}
+.sheet-backdrop{position:absolute;left:0;top:0;right:0;bottom:0;background:rgba(2,9,12,.66);opacity:0;transition:opacity .28s ease}
+.sheet.is-on .sheet-backdrop{opacity:1}
+.sheet-panel{
+  position:relative;width:100%;max-width:480px;max-height:94%;
+  overflow-y:auto;-webkit-overflow-scrolling:touch;
+  background-color:#FBF3E2;color:#2C241D;
+  border-radius:24px 24px 0 0;
+  padding:16px 18px calc(20px + env(safe-area-inset-bottom));
+  box-shadow:0 -20px 60px rgba(0,0,0,.5);
+  transform:translateY(28px);opacity:0;
+  transition:transform .3s cubic-bezier(.2,.9,.3,1), opacity .25s ease;
+}
+.sheet.is-on .sheet-panel{transform:none;opacity:1}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.sheet-title{font-family:Hahmlet,serif;font-weight:700;font-size:22px;color:#2C241D}
+.sheet-close{
+  width:44px;height:44px;margin-right:-8px;border:0;background:transparent;color:#6B5B4B;
+  display:flex;align-items:center;justify-content:center;border-radius:50%;cursor:pointer;padding:0;
+}
+.sheet-close svg{width:22px;height:22px;display:block}
+.field{margin-bottom:15px}
+.field-label{display:block;font-size:14px;font-weight:700;color:#7A5F3E;margin-bottom:6px}
+.field-input{
+  display:block;width:100%;font-family:Hahmlet,serif;font-size:17px;line-height:1.5;
+  color:#2C241D;background:#FFF9EC;border:1.5px solid #DCC59A;border-radius:12px;
+  padding:11px 13px;outline:none;-webkit-appearance:none;appearance:none;
+}
+.field-input:focus{border-color:#A82638;box-shadow:0 0 0 3px rgba(168,38,56,.14)}
+.field-textarea{min-height:104px;resize:vertical;font-size:16px}
+.opt-row{display:flex}
+.theme-opt{
+  flex:1;min-width:0;min-height:76px;cursor:pointer;
+  border:2px solid #E0CBA2;border-radius:14px;background:#FFF9EC;color:#4A3A28;
+  padding:7px 6px 6px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
+  font-family:inherit;transition:border-color .2s ease, box-shadow .2s ease;
+}
+.theme-opt + .theme-opt{margin-left:8px}
+.theme-opt.is-on{border-color:#A82638;box-shadow:0 0 0 2px rgba(168,38,56,.16);background:#FFFDF7}
+.sw{display:block;width:100%;height:28px;border-radius:7px;margin-bottom:5px;border:1px solid rgba(90,60,20,.14)}
+.sw-classic{background-image:linear-gradient(180deg,#1B2C54 0%,#1B2C54 52%,#8E1D2B 52%,#8E1D2B 66%,#FBF3E2 66%,#FBF3E2 100%)}
+.sw-forest{background-image:linear-gradient(180deg,#13342B 0%,#13342B 52%,#1E5A39 52%,#1E5A39 66%,#F5F0E1 66%,#F5F0E1 100%)}
+.sw-snow{background-image:linear-gradient(180deg,#33517C 0%,#33517C 52%,#C7A353 52%,#C7A353 66%,#FCFAF4 66%,#FCFAF4 100%)}
+.opt-txt{font-size:13.5px;font-weight:700;line-height:1.25;white-space:nowrap}
+.seg-row{display:flex;background:#F1E4C9;border-radius:13px;padding:4px}
+.seg-opt{
+  flex:1;min-height:46px;border:0;border-radius:10px;background:transparent;cursor:pointer;
+  font-family:inherit;font-size:16px;font-weight:700;color:#6B5B4B;
+  transition:background .2s ease, color .2s ease, box-shadow .2s ease;
+}
+.seg-opt.is-on{background:#A82638;color:#FDF1DC;box-shadow:0 3px 10px rgba(120,20,35,.3)}
+.field-help{font-size:14.5px;color:#7A6A55;margin:7px 2px 0;line-height:1.45}
+#btnSaveSettings{margin-top:4px}
+.sheet-foot{display:flex;flex-direction:column;align-items:center;margin-top:8px}
+#btnShareCopy{color:#7A5F3E}
+.share-box{
+  width:100%;margin-top:6px;font-family:inherit;font-size:13px;line-height:1.45;
+  border:1.5px solid #DCC59A;border-radius:10px;padding:8px 10px;background:#FFF9EC;color:#2C241D;
+  resize:none;
+  -webkit-user-select:text;user-select:text;
+}
+.share-hint{width:100%;font-size:14px;color:#7A6A55;margin-top:6px;text-align:center}
+
+/* ---------- 토스트 ---------- */
+.toast{
+  position:fixed;left:50%;bottom:calc(30px + env(safe-area-inset-bottom));z-index:90;
+  max-width:calc(100% - 44px);padding:11px 18px;border-radius:999px;
+  background:#F6E7C8;color:#2A1C0E;font-size:14px;font-weight:700;text-align:center;
+  box-shadow:0 10px 30px rgba(0,0,0,.4);
+  opacity:0;pointer-events:none;
+  transform:translateX(-50%) translateY(12px);
+  transition:opacity .25s ease, transform .25s ease;
+}
+.toast.is-on{opacity:1;transform:translateX(-50%) translateY(0)}
+
+@media (prefers-reduced-motion: reduce){
+  .screen,.letter-actions,.hud-fill,.toast,.sheet-panel,.sheet-backdrop,.gift-lid,.gift-rays{transition-duration:.01s !important;transition-delay:0s !important}
+  .win-flash,.over-card,.gift-box,.gift-glow,.bubble{animation-duration:.01s !important;animation-iteration-count:1 !important}
+}
+</style>
+</head>
+<body>
+<canvas id="snow" aria-hidden="true"></canvas>
+<audio id="bgm" src="bgm.m4a" loop preload="auto"></audio>
+<audio id="summer" src="summer.m4a" loop preload="auto"></audio>
+
+<div id="app">
+  <button type="button" id="btnMute" class="mute" aria-label="소리 끄기" aria-pressed="false">
+    <svg class="m-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.2L12 5.6v12.8l-4.8-3.9H4z"/><path d="M15.6 9a4.2 4.2 0 0 1 0 6"/><path d="M18.2 6.6a7.6 7.6 0 0 1 0 10.8"/></svg>
+    <svg class="m-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.2L12 5.6v12.8l-4.8-3.9H4z"/><path d="M16 9.6l4.6 4.8M20.6 9.6L16 14.4"/></svg>
+  </button>
+
+  <!-- ① Step 1: 캐릭터를 골라주세요 -->
+  <section id="scr-title" class="screen is-on" aria-label="캐릭터 고르기">
+    <div class="title-top">
+      <h1 class="title-en">Merry Christmas</h1>
+      <p class="title-kr">크리스마스 게임</p>
+    </div>
+
+    <h2 class="step-q" id="step1Title">캐릭터를 골라주세요.</h2>
+    <p class="step-sub">함께 선물을 받아 줄 친구를 골라 주세요</p>
+
+    <div class="char-row" role="radiogroup" aria-labelledby="step1Title">
+      <button type="button" class="char-card" id="charGirl" role="radio" aria-checked="false" aria-label="여캐 선택">
+        <span class="char-art" aria-hidden="true">
+          <svg viewBox="0 0 120 142">
+            <ellipse cx="60" cy="133" rx="34" ry="6" fill="#061813" opacity=".55"/>
+            <!-- 다리와 부츠 -->
+            <rect x="47" y="104" width="10" height="18" rx="4" fill="#F6E7C8"/>
+            <rect x="63" y="104" width="10" height="18" rx="4" fill="#F6E7C8"/>
+            <rect x="42" y="117" width="17" height="13" rx="5" fill="#6B4A34"/>
+            <rect x="61" y="117" width="17" height="13" rx="5" fill="#6B4A34"/>
+            <rect x="42" y="116" width="17" height="5" rx="2.5" fill="#FFF4DC"/>
+            <rect x="61" y="116" width="17" height="5" rx="2.5" fill="#FFF4DC"/>
+            <!-- 빨간 원피스 -->
+            <path d="M45 68 Q60 62 75 68 L88 108 Q60 116 32 108 Z" fill="#C2283B"/>
+            <path d="M32 105 Q60 113 88 105 L89 112 Q60 121 31 112 Z" fill="#FFF4DC"/>
+            <circle cx="60" cy="86" r="2.6" fill="#F3D48A"/>
+            <circle cx="60" cy="96" r="2.6" fill="#F3D48A"/>
+            <!-- 소매와 벙어리장갑 -->
+            <path d="M46 74 Q31 82 28 98" fill="none" stroke="#C2283B" stroke-width="10" stroke-linecap="round"/>
+            <path d="M74 74 Q89 82 92 98" fill="none" stroke="#C2283B" stroke-width="10" stroke-linecap="round"/>
+            <circle cx="27" cy="101" r="6.5" fill="#FFF4DC"/>
+            <circle cx="93" cy="101" r="6.5" fill="#FFF4DC"/>
+            <!-- 초록 목도리 -->
+            <rect x="44" y="62" width="32" height="11" rx="5.5" fill="#2E7D52"/>
+            <rect x="66" y="68" width="10" height="20" rx="4" fill="#2E7D52"/>
+            <path d="M68 85 v5 M72 85 v5" fill="none" stroke="#FFF4DC" stroke-width="1.6" stroke-linecap="round"/>
+            <!-- 양갈래 머리 -->
+            <circle cx="33" cy="55" r="9" fill="#6B3E26"/>
+            <circle cx="87" cy="55" r="9" fill="#6B3E26"/>
+            <rect x="28" y="61" width="10" height="15" rx="5" fill="#6B3E26"/>
+            <rect x="82" y="61" width="10" height="15" rx="5" fill="#6B3E26"/>
+            <circle cx="35" cy="49" r="2.8" fill="#F3D48A"/>
+            <circle cx="85" cy="49" r="2.8" fill="#F3D48A"/>
+            <!-- 얼굴 -->
+            <circle cx="60" cy="44" r="24" fill="#FBD9B8"/>
+            <path d="M36 46 Q34 18 60 17 Q86 18 84 46 Q80 34 70 32 Q60 37 50 32 Q40 34 36 46 Z" fill="#6B3E26"/>
+            <circle cx="50" cy="46" r="3.2" fill="#3A2A20"/>
+            <circle cx="70" cy="46" r="3.2" fill="#3A2A20"/>
+            <circle cx="51" cy="45" r="1.1" fill="#FFFFFF"/>
+            <circle cx="71" cy="45" r="1.1" fill="#FFFFFF"/>
+            <ellipse cx="43" cy="53" rx="4.6" ry="2.8" fill="#F29B9B" opacity=".7"/>
+            <ellipse cx="77" cy="53" rx="4.6" ry="2.8" fill="#F29B9B" opacity=".7"/>
+            <path d="M55 54 Q60 59 65 54" fill="none" stroke="#A05A44" stroke-width="2" stroke-linecap="round"/>
+            <!-- 산타 모자 -->
+            <path d="M37 30 Q44 2 70 7 Q82 10 85 30 Z" fill="#D32F3F"/>
+            <rect x="34" y="24" width="52" height="11" rx="5.5" fill="#FFF8EC"/>
+            <circle cx="74" cy="7" r="6.5" fill="#FFF8EC"/>
+            <!-- 눈 -->
+            <circle cx="18" cy="36" r="1.6" fill="#FFF8EC" opacity=".8"/>
+            <circle cx="102" cy="72" r="1.4" fill="#FFF8EC" opacity=".7"/>
+            <circle cx="22" cy="88" r="1.2" fill="#FFF8EC" opacity=".6"/>
+          </svg>
+        </span>
+        <span class="char-name">여캐</span>
+        <span class="char-pick">골랐어요!</span>
+      </button>
+      <button type="button" class="char-card" id="charBoy" role="radio" aria-checked="false" aria-label="남캐 선택">
+        <span class="char-art" aria-hidden="true">
+          <svg viewBox="0 0 120 142">
+            <ellipse cx="60" cy="133" rx="34" ry="6" fill="#061813" opacity=".55"/>
+            <!-- 바지와 부츠 -->
+            <rect x="47" y="96" width="10" height="25" rx="4" fill="#2F5D6B"/>
+            <rect x="63" y="96" width="10" height="25" rx="4" fill="#2F5D6B"/>
+            <rect x="42" y="117" width="17" height="13" rx="5" fill="#6B4A34"/>
+            <rect x="61" y="117" width="17" height="13" rx="5" fill="#6B4A34"/>
+            <rect x="42" y="116" width="17" height="5" rx="2.5" fill="#FFF4DC"/>
+            <rect x="61" y="116" width="17" height="5" rx="2.5" fill="#FFF4DC"/>
+            <!-- 초록 스웨터 -->
+            <path d="M44 66 Q60 60 76 66 L85 102 Q60 111 35 102 Z" fill="#2E7D52"/>
+            <path d="M37 95 l6 5 l6 -5 l6 5 l6 -5 l6 5 l6 -5 l6 5 l6 -5 l6 5" fill="none" stroke="#FFF4DC" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M32 101 Q60 110 88 101 L89 107 Q60 116 31 107 Z" fill="#FFF4DC"/>
+            <!-- 소매와 벙어리장갑 -->
+            <path d="M46 73 Q31 82 28 98" fill="none" stroke="#2E7D52" stroke-width="10" stroke-linecap="round"/>
+            <path d="M74 73 Q89 82 92 98" fill="none" stroke="#2E7D52" stroke-width="10" stroke-linecap="round"/>
+            <circle cx="27" cy="101" r="6.5" fill="#FFF4DC"/>
+            <circle cx="93" cy="101" r="6.5" fill="#FFF4DC"/>
+            <!-- 빨간 목도리 -->
+            <rect x="44" y="60" width="32" height="11" rx="5.5" fill="#C2283B"/>
+            <rect x="66" y="66" width="10" height="19" rx="4" fill="#C2283B"/>
+            <path d="M68 83 v5 M72 83 v5" fill="none" stroke="#FFF4DC" stroke-width="1.6" stroke-linecap="round"/>
+            <!-- 얼굴 -->
+            <circle cx="60" cy="44" r="24" fill="#FBD9B8"/>
+            <path d="M36 44 Q36 18 60 17 Q84 18 84 44 Q82 34 74 32 L70 37 L66 30 L60 36 L54 30 L50 37 L46 32 Q38 34 36 44 Z" fill="#4A2E1E"/>
+            <circle cx="50" cy="46" r="3.2" fill="#3A2A20"/>
+            <circle cx="70" cy="46" r="3.2" fill="#3A2A20"/>
+            <circle cx="51" cy="45" r="1.1" fill="#FFFFFF"/>
+            <circle cx="71" cy="45" r="1.1" fill="#FFFFFF"/>
+            <ellipse cx="43" cy="53" rx="4.6" ry="2.8" fill="#F29B9B" opacity=".7"/>
+            <ellipse cx="77" cy="53" rx="4.6" ry="2.8" fill="#F29B9B" opacity=".7"/>
+            <path d="M55 54 Q60 59 65 54" fill="none" stroke="#A05A44" stroke-width="2" stroke-linecap="round"/>
+            <!-- 산타 모자 -->
+            <path d="M35 30 Q38 10 52 7 Q77 2 83 30 Z" fill="#D32F3F"/>
+            <rect x="34" y="24" width="52" height="11" rx="5.5" fill="#FFF8EC"/>
+            <circle cx="48" cy="8" r="6.5" fill="#FFF8EC"/>
+            <!-- 눈 -->
+            <circle cx="20" cy="58" r="1.6" fill="#FFF8EC" opacity=".8"/>
+            <circle cx="100" cy="42" r="1.4" fill="#FFF8EC" opacity=".7"/>
+            <circle cx="24" cy="90" r="1.2" fill="#FFF8EC" opacity=".6"/>
+          </svg>
+        </span>
+        <span class="char-name">남캐</span>
+        <span class="char-pick">골랐어요!</span>
+      </button>
+    </div>
+
+    <button type="button" id="btnCharNext" class="btn btn-gold btn-big" disabled>이 친구로 할게요</button>
+    <p class="title-hint" id="goalHint">18초 안에 선물 20개를 모으면 선물이 열려요</p>
+    <button type="button" id="btnEditTitle" class="btn btn-line">엽서 내용 꾸미기</button>
+  </section>
+
+  <!-- ② Step 2: 산타 할아버지의 부탁 -->
+  <section id="scr-santa" class="screen" aria-label="산타 할아버지의 부탁">
+    <div class="talk-stage">
+      <div class="bubble bubble-santa">
+        <p id="santaAsk">얘들아, 나 좀 도와줄래? 하늘에서 떨어지는 선물 받아 줘.</p>
+      </div>
+      <div class="santa-row">
+        <div class="santa-art" aria-hidden="true">
+          <svg viewBox="0 0 220 232">
+            <ellipse cx="110" cy="224" rx="64" ry="7" fill="#061813" opacity=".5"/>
+            <!-- 장화 -->
+            <rect x="66" y="204" width="38" height="18" rx="8" fill="#2A1B12"/>
+            <rect x="116" y="204" width="38" height="18" rx="8" fill="#2A1B12"/>
+            <!-- 코트 -->
+            <path d="M72 116 Q110 102 148 116 L162 204 Q110 220 58 204 Z" fill="#C2283B"/>
+            <path d="M58 198 Q110 214 162 198 L164 210 Q110 228 56 210 Z" fill="#FFF8EC"/>
+            <rect x="102" y="116" width="16" height="92" rx="8" fill="#FFF8EC"/>
+            <!-- 벨트 -->
+            <rect x="61" y="156" width="98" height="14" rx="4" fill="#2A1B12"/>
+            <rect x="98" y="152" width="24" height="22" rx="4" fill="#F3D48A"/>
+            <rect x="103" y="157" width="14" height="12" rx="2" fill="#2A1B12"/>
+            <!-- 왼팔: 손 흔들기 -->
+            <path d="M74 128 Q44 122 34 96" fill="none" stroke="#C2283B" stroke-width="20" stroke-linecap="round"/>
+            <circle cx="32" cy="90" r="12" fill="#FFF8EC"/>
+            <!-- 오른팔 -->
+            <path d="M146 128 Q172 150 174 176" fill="none" stroke="#C2283B" stroke-width="20" stroke-linecap="round"/>
+            <circle cx="175" cy="181" r="12" fill="#FFF8EC"/>
+            <!-- 귀와 얼굴 -->
+            <circle cx="78" cy="80" r="8" fill="#FCD9BC"/>
+            <circle cx="142" cy="80" r="8" fill="#FCD9BC"/>
+            <circle cx="110" cy="74" r="31" fill="#FCD9BC"/>
+            <path d="M90 68 Q97 61 104 68" fill="none" stroke="#3A2A20" stroke-width="2.8" stroke-linecap="round"/>
+            <path d="M116 68 Q123 61 130 68" fill="none" stroke="#3A2A20" stroke-width="2.8" stroke-linecap="round"/>
+            <path d="M88 58 Q96 52 105 57" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round"/>
+            <path d="M115 57 Q124 52 132 58" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round"/>
+            <circle cx="110" cy="78" r="8" fill="#F09C86"/>
+            <!-- 흰 수염 -->
+            <path d="M76 78 Q68 122 110 140 Q152 122 144 78 Q134 96 110 92 Q86 96 76 78 Z" fill="#FFFDF8"/>
+            <path d="M110 86 Q98 78 86 88 Q98 96 110 90 Q122 96 134 88 Q122 78 110 86 Z" fill="#FFFFFF"/>
+            <ellipse cx="92" cy="81" rx="5" ry="3" fill="#F28E8E" opacity=".65"/>
+            <ellipse cx="128" cy="81" rx="5" ry="3" fill="#F28E8E" opacity=".65"/>
+            <path d="M100 98 Q110 106 120 98" fill="none" stroke="#B4625A" stroke-width="3" stroke-linecap="round"/>
+            <!-- 산타 모자 -->
+            <path d="M78 40 Q86 2 128 4 Q154 6 146 40 Z" fill="#D32F3F"/>
+            <rect x="72" y="34" width="76" height="14" rx="7" fill="#FFF8EC"/>
+            <circle cx="146" cy="10" r="11" fill="#FFF8EC"/>
+            <!-- 반짝이 -->
+            <path d="M28 40 l2.4 5.6 l5.6 2.4 l-5.6 2.4 l-2.4 5.6 l-2.4 -5.6 l-5.6 -2.4 l5.6 -2.4 z" fill="#F3D48A"/>
+            <path d="M194 58 l2 4.6 l4.6 2 l-4.6 2 l-2 4.6 l-2 -4.6 l-4.6 -2 l4.6 -2 z" fill="#F3D48A"/>
+            <circle cx="198" cy="118" r="2.2" fill="#F3D48A" opacity=".8"/>
+            <circle cx="22" cy="132" r="1.8" fill="#FFF8EC" opacity=".7"/>
+          </svg>
+        </div>
+        <div class="mini-char" aria-hidden="true">
+          <span id="santaGirl">
+            <svg viewBox="0 0 80 100">
+              <ellipse cx="40" cy="94" rx="24" ry="4.5" fill="#061813" opacity=".5"/>
+              <rect x="31" y="76" width="7" height="11" rx="3" fill="#F6E7C8"/>
+              <rect x="42" y="76" width="7" height="11" rx="3" fill="#F6E7C8"/>
+              <rect x="28" y="84" width="12" height="8" rx="3.5" fill="#6B4A34"/>
+              <rect x="40" y="84" width="12" height="8" rx="3.5" fill="#6B4A34"/>
+              <path d="M30 50 Q40 46 50 50 L57 78 Q40 84 23 78 Z" fill="#C2283B"/>
+              <path d="M23 76 Q40 82 57 76 L58 81 Q40 88 22 81 Z" fill="#FFF4DC"/>
+              <path d="M31 54 Q22 60 20 70" fill="none" stroke="#C2283B" stroke-width="7" stroke-linecap="round"/>
+              <path d="M49 54 Q58 60 60 70" fill="none" stroke="#C2283B" stroke-width="7" stroke-linecap="round"/>
+              <circle cx="19.5" cy="72" r="4.5" fill="#FFF4DC"/>
+              <circle cx="60.5" cy="72" r="4.5" fill="#FFF4DC"/>
+              <rect x="30" y="46" width="20" height="8" rx="4" fill="#2E7D52"/>
+              <circle cx="21" cy="42" r="6" fill="#6B3E26"/>
+              <circle cx="59" cy="42" r="6" fill="#6B3E26"/>
+              <circle cx="40" cy="34" r="16" fill="#FBD9B8"/>
+              <path d="M24 36 Q23 18 40 17 Q57 18 56 36 Q53 27 46 26 Q40 30 34 26 Q27 27 24 36 Z" fill="#6B3E26"/>
+              <circle cx="34" cy="36" r="2.2" fill="#3A2A20"/>
+              <circle cx="46" cy="36" r="2.2" fill="#3A2A20"/>
+              <ellipse cx="29" cy="41" rx="3" ry="1.8" fill="#F29B9B" opacity=".7"/>
+              <ellipse cx="51" cy="41" rx="3" ry="1.8" fill="#F29B9B" opacity=".7"/>
+              <path d="M36.5 41 Q40 44.5 43.5 41" fill="none" stroke="#A05A44" stroke-width="1.5" stroke-linecap="round"/>
+              <path d="M24 26 Q29 4 47 8 Q55 10 57 26 Z" fill="#D32F3F"/>
+              <rect x="22" y="21" width="37" height="8" rx="4" fill="#FFF8EC"/>
+              <circle cx="50" cy="8" r="4.5" fill="#FFF8EC"/>
+            </svg>
+          </span>
+          <span id="santaBoy" hidden>
+            <svg viewBox="0 0 80 100">
+              <ellipse cx="40" cy="94" rx="24" ry="4.5" fill="#061813" opacity=".5"/>
+              <rect x="31" y="68" width="7" height="18" rx="3" fill="#2F5D6B"/>
+              <rect x="42" y="68" width="7" height="18" rx="3" fill="#2F5D6B"/>
+              <rect x="28" y="84" width="12" height="8" rx="3.5" fill="#6B4A34"/>
+              <rect x="40" y="84" width="12" height="8" rx="3.5" fill="#6B4A34"/>
+              <path d="M30 48 Q40 44 50 48 L57 74 Q40 80 23 74 Z" fill="#2E7D52"/>
+              <path d="M24 71 Q40 77 56 71 L57 76 Q40 83 23 76 Z" fill="#FFF4DC"/>
+              <path d="M31 52 Q22 58 20 68" fill="none" stroke="#2E7D52" stroke-width="7" stroke-linecap="round"/>
+              <path d="M49 52 Q58 58 60 68" fill="none" stroke="#2E7D52" stroke-width="7" stroke-linecap="round"/>
+              <circle cx="19.5" cy="70" r="4.5" fill="#FFF4DC"/>
+              <circle cx="60.5" cy="70" r="4.5" fill="#FFF4DC"/>
+              <rect x="30" y="44" width="20" height="8" rx="4" fill="#C2283B"/>
+              <circle cx="40" cy="34" r="16" fill="#FBD9B8"/>
+              <path d="M24 34 Q24 18 40 17 Q56 18 56 34 Q54 27 48 26 L45 30 L42 25 L40 29 L38 25 L35 30 L32 26 Q26 27 24 34 Z" fill="#4A2E1E"/>
+              <circle cx="34" cy="36" r="2.2" fill="#3A2A20"/>
+              <circle cx="46" cy="36" r="2.2" fill="#3A2A20"/>
+              <ellipse cx="29" cy="41" rx="3" ry="1.8" fill="#F29B9B" opacity=".7"/>
+              <ellipse cx="51" cy="41" rx="3" ry="1.8" fill="#F29B9B" opacity=".7"/>
+              <path d="M36.5 41 Q40 44.5 43.5 41" fill="none" stroke="#A05A44" stroke-width="1.5" stroke-linecap="round"/>
+              <path d="M23 26 Q26 10 34 7 Q50 3 57 26 Z" fill="#D32F3F"/>
+              <rect x="22" y="21" width="37" height="8" rx="4" fill="#FFF8EC"/>
+              <circle cx="32" cy="8" r="4.5" fill="#FFF8EC"/>
+            </svg>
+          </span>
+        </div>
+      </div>
+    </div>
+    <div class="howto" id="howtoCard" aria-label="게임 방법">
+      <p class="howto-title">이렇게 모아요</p>
+      <ul class="howto-list">
+        <li class="howto-item">
+          <span class="howto-ico" aria-hidden="true">
+            <svg viewBox="0 0 40 40">
+              <rect x="7" y="17" width="26" height="17" rx="4" fill="#B22234"/>
+              <rect x="5" y="12" width="30" height="8" rx="3" fill="#CB3A48"/>
+              <rect x="17" y="12" width="6" height="22" fill="#F3D9A4"/>
+              <rect x="5" y="14" width="30" height="4" fill="#F3D9A4"/>
+              <circle cx="14" cy="9" r="4.5" fill="#F3D9A4"/>
+              <circle cx="26" cy="9" r="4.5" fill="#F3D9A4"/>
+              <circle cx="20" cy="10" r="2.4" fill="#B9822B"/>
+            </svg>
+          </span>
+          <span class="howto-name">선물</span>
+          <span class="howto-val howto-plus">+1개</span>
+        </li>
+        <li class="howto-item">
+          <span class="howto-ico" aria-hidden="true">
+            <svg viewBox="0 0 40 40">
+              <path d="M20 4 L25.2 14.4 L36.8 16.1 L28.4 24.2 L30.4 35.8 L20 30.3 L9.6 35.8 L11.6 24.2 L3.2 16.1 L14.8 14.4 Z" fill="#FFD674" stroke="#B9822B" stroke-width="2.2" stroke-linejoin="round"/>
+              <circle cx="16" cy="16.5" r="2" fill="#FFFFFF" opacity=".55"/>
+            </svg>
+          </span>
+          <span class="howto-name">황금 별</span>
+          <span class="howto-val howto-plus">+2개</span>
+        </li>
+        <li class="howto-item">
+          <span class="howto-ico" aria-hidden="true">
+            <svg viewBox="0 0 40 40">
+              <circle cx="20" cy="22" r="12.5" fill="#E8F7FF" stroke="#2F6FAE" stroke-width="2.4"/>
+              <path d="M20 2.2 l1.7 4 l4 1.7 l-4 1.7 l-1.7 4 l-1.7 -4 l-4 -1.7 l4 -1.7 z" fill="#CFEEFF"/>
+              <path d="M35 30 l1.2 2.6 l2.6 1.2 l-2.6 1.2 l-1.2 2.6 l-1.2 -2.6 l-2.6 -1.2 l2.6 -1.2 z" fill="#CFEEFF"/>
+              <path d="M12.8 19.2 l4.8 1.9 M27.2 19.2 l-4.8 1.9" fill="none" stroke="#2F6FAE" stroke-width="2" stroke-linecap="round"/>
+              <circle cx="15.4" cy="24.4" r="1.8" fill="#1F4E7F"/>
+              <circle cx="24.6" cy="24.4" r="1.8" fill="#1F4E7F"/>
+              <path d="M15.2 28.2 q4.8 3.8 9.6 0" fill="none" stroke="#1F4E7F" stroke-width="1.9" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <span class="howto-name">눈덩이</span>
+          <span class="howto-val howto-minus">-2개</span>
+          <span class="howto-warn">피하세요!</span>
+        </li>
+      </ul>
+      <p class="howto-move">
+        <svg viewBox="0 0 46 20" aria-hidden="true"><path d="M4 10 h38 M10 4 L4 10 l6 6 M36 4 l6 6 l-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>보따리를 좌우로 움직여요</span>
+      </p>
+      <p class="howto-keys">터치·마우스 드래그 / ←→ 방향키</p>
+    </div>
+    <div class="talk-bottom">
+      <button type="button" id="btnHelpYes" class="btn btn-gold btn-big btn-tall">
+        <span class="btn-line1">좋아요! 도와줄게요</span>
+        <span class="btn-line2">게임 시작</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- ③ Step 3: 떨어지는 선물 받기 게임 -->
+  <section id="scr-game" class="screen" aria-label="떨어지는 선물 받기 게임">
+    <div class="hud">
+      <div class="hud-row">
+        <div><span class="hud-label">모은 선물</span><span class="hud-score" id="hudScore">0 / 20</span></div>
+        <div class="hud-right">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.6 2"/><path d="M9.5 2.8h5"/></svg>
+          <span class="hud-time" id="hudTime">18초</span>
+        </div>
+      </div>
+      <div class="hud-track" id="hudTrack" role="progressbar" aria-label="선물 모은 정도" aria-valuemin="0" aria-valuemax="20" aria-valuenow="0">
+        <div class="hud-fill" id="hudBar"></div>
+      </div>
+    </div>
+    <p class="game-tip">화면을 좌우로 끌거나 방향키로 보따리를 옮겨요 · 눈덩이는 피해요!</p>
+    <div class="game-stage" id="gameStage">
+      <canvas id="gameCanvas" aria-label="하늘에서 떨어지는 선물·황금 별·눈덩이를 보따리로 받는 게임 화면"></canvas>
+      <div class="win-flash" id="winFlash" hidden>
+        <span class="wf-big">선물 완성!</span>
+        <span class="wf-sub">산타 할아버지가 기다려요</span>
+      </div>
+      <div class="over-panel" id="overPanel" hidden>
+        <div class="over-card">
+          <svg viewBox="0 0 64 64" aria-hidden="true">
+            <rect x="10" y="27" width="44" height="28" rx="4" fill="#B22234"/>
+            <rect x="7" y="20" width="50" height="12" rx="3" fill="#CB3A48"/>
+            <rect x="28" y="20" width="8" height="35" fill="#F3D9A4"/>
+            <rect x="7" y="23" width="50" height="5" fill="#F3D9A4"/>
+            <circle cx="24" cy="15" r="7" fill="#F3D9A4"/>
+            <circle cx="40" cy="15" r="7" fill="#F3D9A4"/>
+            <circle cx="32" cy="16" r="4" fill="#D9AE5B"/>
+          </svg>
+          <h2 class="over-title" id="overTitle">아쉬워요, 다시 한 번!</h2>
+          <p class="over-sub" id="overSub">18초 동안 0개를 모았어요 · 목표 20개</p>
+          <button type="button" id="btnRetry" class="btn btn-gold btn-big">다시 도전하기</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ④ Step 4: 산타 할아버지의 선물 -->
+  <section id="scr-thanks" class="screen" aria-label="산타 할아버지의 선물">
+    <div class="talk-stage">
+      <div class="bubble bubble-santa">
+        <p id="santaThanks">나를 도와줬으니 너희에게 작은 선물 하나를 주겠다.</p>
+      </div>
+      <div class="santa-art santa-thanks-art" aria-hidden="true">
+        <svg viewBox="0 0 220 244">
+          <ellipse cx="110" cy="236" rx="66" ry="7" fill="#061813" opacity=".5"/>
+          <!-- 장화 -->
+          <rect x="64" y="212" width="38" height="20" rx="8" fill="#2A1B12"/>
+          <rect x="118" y="212" width="38" height="20" rx="8" fill="#2A1B12"/>
+          <!-- 코트 -->
+          <path d="M72 116 Q110 102 148 116 L161 206 Q110 222 59 206 Z" fill="#C2283B"/>
+          <path d="M59 200 Q110 216 161 200 L163 211 Q110 228 57 211 Z" fill="#FFF8EC"/>
+          <rect x="102" y="116" width="16" height="86" rx="8" fill="#FFF8EC"/>
+          <!-- 벨트 -->
+          <rect x="62" y="152" width="96" height="14" rx="4" fill="#2A1B12"/>
+          <rect x="98" y="148" width="24" height="22" rx="4" fill="#F3D48A"/>
+          <rect x="103" y="153" width="14" height="12" rx="2" fill="#2A1B12"/>
+          <!-- 팔: 선물 상자를 꼭 감싸 안음 -->
+          <path d="M74 128 Q50 150 66 178" fill="none" stroke="#C2283B" stroke-width="20" stroke-linecap="round"/>
+          <path d="M146 128 Q170 150 154 178" fill="none" stroke="#C2283B" stroke-width="20" stroke-linecap="round"/>
+          <!-- 귀와 얼굴 -->
+          <circle cx="78" cy="80" r="8" fill="#FCD9BC"/>
+          <circle cx="142" cy="80" r="8" fill="#FCD9BC"/>
+          <circle cx="110" cy="74" r="31" fill="#FCD9BC"/>
+          <path d="M90 68 Q97 61 104 68" fill="none" stroke="#3A2A20" stroke-width="2.8" stroke-linecap="round"/>
+          <path d="M116 68 Q123 61 130 68" fill="none" stroke="#3A2A20" stroke-width="2.8" stroke-linecap="round"/>
+          <path d="M88 58 Q96 52 105 57" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round"/>
+          <path d="M115 57 Q124 52 132 58" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round"/>
+          <circle cx="110" cy="78" r="8" fill="#F09C86"/>
+          <!-- 흰 수염 -->
+          <path d="M76 78 Q68 122 110 140 Q152 122 144 78 Q134 96 110 92 Q86 96 76 78 Z" fill="#FFFDF8"/>
+          <path d="M110 86 Q98 78 86 88 Q98 96 110 90 Q122 96 134 88 Q122 78 110 86 Z" fill="#FFFFFF"/>
+          <ellipse cx="92" cy="81" rx="5" ry="3" fill="#F28E8E" opacity=".65"/>
+          <ellipse cx="128" cy="81" rx="5" ry="3" fill="#F28E8E" opacity=".65"/>
+          <path d="M100 98 Q110 108 120 98 Q110 103 100 98 Z" fill="#8E3A38"/>
+          <!-- 산타 모자 -->
+          <path d="M78 40 Q86 2 128 4 Q154 6 146 40 Z" fill="#D32F3F"/>
+          <rect x="72" y="34" width="76" height="14" rx="7" fill="#FFF8EC"/>
+          <circle cx="146" cy="10" r="11" fill="#FFF8EC"/>
+          <!-- 두 손에 든 선물 상자 -->
+          <rect x="66" y="162" width="88" height="64" rx="6" fill="#2E7D52"/>
+          <rect x="62" y="152" width="96" height="17" rx="4" fill="#3A8F63"/>
+          <rect x="104" y="152" width="12" height="74" fill="#F3D48A"/>
+          <rect x="66" y="186" width="88" height="10" fill="#F3D48A"/>
+          <circle cx="100" cy="147" r="9" fill="#F3D48A"/>
+          <circle cx="120" cy="147" r="9" fill="#F3D48A"/>
+          <circle cx="110" cy="149" r="5" fill="#E0A73C"/>
+          <path d="M110 138 C 104 131 96 128 96 122 C 96 117 102 116 110 122 C 118 116 124 117 124 122 C 124 128 116 131 110 138 Z" fill="#FF8FA3"/>
+          <!-- 벙어리장갑 -->
+          <circle cx="64" cy="184" r="11" fill="#FFF8EC"/>
+          <circle cx="156" cy="184" r="11" fill="#FFF8EC"/>
+          <!-- 반짝이 -->
+          <path d="M28 46 l2.4 5.6 l5.6 2.4 l-5.6 2.4 l-2.4 5.6 l-2.4 -5.6 l-5.6 -2.4 l5.6 -2.4 z" fill="#F3D48A"/>
+          <path d="M192 70 l2 4.6 l4.6 2 l-4.6 2 l-2 4.6 l-2 -4.6 l-4.6 -2 l4.6 -2 z" fill="#F3D48A"/>
+          <circle cx="24" cy="150" r="2" fill="#F3D48A" opacity=".8"/>
+          <circle cx="198" cy="152" r="2.2" fill="#FFF8EC" opacity=".7"/>
+        </svg>
+      </div>
+    </div>
+    <div class="talk-bottom">
+      <button type="button" id="btnGiftGet" class="btn btn-crimson btn-big">선물 받기</button>
+      <p class="tap-hint">화면을 눌러도 돼요</p>
+    </div>
+  </section>
+
+  <!-- ⑤ Step 5: 선물을 터치해주세요 -->
+  <section id="scr-gift" class="screen" aria-label="선물 열기">
+    <h2 class="gift-q" id="giftAsk">선물을 터치해주세요.</h2>
+    <div class="gift-stage" id="giftStage">
+      <div class="gift-glow" aria-hidden="true"></div>
+      <button type="button" id="btnGiftBox" class="gift-box" aria-label="선물 상자 열기">
+        <svg viewBox="0 0 220 220" aria-hidden="true">
+          <defs>
+            <linearGradient id="gBox" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#D73648"/>
+              <stop offset="1" stop-color="#A81F2E"/>
+            </linearGradient>
+            <linearGradient id="gLid" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#E85263"/>
+              <stop offset="1" stop-color="#C2283B"/>
+            </linearGradient>
+            <linearGradient id="gGold" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#FBE2A0"/>
+              <stop offset="1" stop-color="#E0B25A"/>
+            </linearGradient>
+          </defs>
+          <!-- 열릴 때 터지는 빛줄기 -->
+          <g class="gift-rays" stroke="#FFE7A8" stroke-width="7" stroke-linecap="round">
+            <path d="M110 100 L110 20"/>
+            <path d="M110 100 L164 32"/>
+            <path d="M110 100 L198 70"/>
+            <path d="M110 100 L204 112"/>
+            <path d="M110 100 L56 32"/>
+            <path d="M110 100 L22 70"/>
+            <path d="M110 100 L16 112"/>
+          </g>
+          <!-- 상자 몸통 -->
+          <rect x="52" y="100" width="116" height="88" rx="10" fill="url(#gBox)"/>
+          <rect x="100" y="100" width="20" height="88" fill="url(#gGold)"/>
+          <path d="M52 110 Q52 100 62 100 h96 q10 0 10 10 v8 h-116 z" fill="#000000" opacity=".12"/>
+          <g fill="#FFE7A8" opacity=".8">
+            <circle cx="72" cy="152" r="2.4"/>
+            <circle cx="150" cy="160" r="2.4"/>
+            <circle cx="80" cy="174" r="1.8"/>
+            <circle cx="146" cy="140" r="1.8"/>
+          </g>
+          <!-- 상자 뚜껑 + 하트 리본 -->
+          <g class="gift-lid">
+            <path d="M100 66 Q82 74 74 88" fill="none" stroke="#FF7D97" stroke-width="9" stroke-linecap="round"/>
+            <path d="M120 66 Q138 74 146 88" fill="none" stroke="#FF7D97" stroke-width="9" stroke-linecap="round"/>
+            <rect x="44" y="72" width="132" height="34" rx="9" fill="url(#gLid)"/>
+            <rect x="100" y="72" width="20" height="34" fill="url(#gGold)"/>
+            <path d="M44 82 Q44 72 54 72 h112 q10 0 10 10 v6 h-132 z" fill="#FFFFFF" opacity=".14"/>
+            <path d="M110 72 C 96 62 78 52 78 38 C 78 26 94 22 110 36 C 126 22 142 26 142 38 C 142 52 124 62 110 72 Z" fill="#FF7D97"/>
+            <path d="M110 72 C 96 62 78 52 78 38 C 78 26 94 22 110 36 C 126 22 142 26 142 38 C 142 52 124 62 110 72 Z" fill="none" stroke="#E5566E" stroke-width="3"/>
+            <circle cx="110" cy="60" r="6" fill="#FBE2A0"/>
+            <path d="M88 37 Q92 30 100 31" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" opacity=".7"/>
+          </g>
+          <!-- 반짝이 -->
+          <g fill="#FFE7A8">
+            <path d="M40 56 l3 7 l7 3 l-7 3 l-3 7 l-3 -7 l-7 -3 l7 -3 z"/>
+            <path d="M178 42 l2.4 5.6 l5.6 2.4 l-5.6 2.4 l-2.4 5.6 l-2.4 -5.6 l-5.6 -2.4 l5.6 -2.4 z"/>
+            <circle cx="186" cy="136" r="2.6"/>
+            <circle cx="32" cy="128" r="2.2"/>
+          </g>
+        </svg>
+      </button>
+      <canvas id="fxCanvas" aria-hidden="true"></canvas>
+    </div>
+    <p class="gift-hint" id="giftHint">콕 눌러서 열어 보세요</p>
+  </section>
+
+  <!-- ⑥ Step 6: 봉투 열기 → 편지 꺼내기 → 펼치기 → 손글씨 편지 -->
+  <section id="scr-card" class="screen" aria-label="손글씨 편지">
+    <div class="card-scroll" id="cardScroll">
+      <div class="card-stage letter-stage" id="letterStage">
+        <div class="card-hold" id="cardHold">
+          <article class="letter-card" id="letterCard" aria-label="할아버지와 할머니가 손으로 쓴 편지">
+            <canvas id="letterCanvas" width="1080" height="1920" role="img" aria-label="봉투에서 편지가 나와 손글씨가 한 줄씩 써지는 화면"></canvas>
+          </article>
+        </div>
+      </div>
+      <div class="letter-actions" id="letterActions">
+        <div class="btn-row">
+          <button type="button" class="btn btn-gold" id="btnLetterReplay">편지 다시 보기</button>
+          <button type="button" class="btn btn-line" id="btnRestart">처음부터 다시 하기</button>
+        </div>
+        <a class="btn btn-line btn-dl" id="btnSaveVideo" href="grandparents-letter-ro-yoon-bgm.mp4" download="할아버지할머니_손글씨편지.mp4" rel="noopener">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v10"/><path d="M8 10.4l4 4 4-4"/><path d="M5 19h14"/></svg>
+          편지 영상 저장
+        </a>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- ④ 엽서 꾸미기 패널 -->
+<div class="sheet" id="sheet" hidden>
+  <div class="sheet-backdrop" id="sheetBackdrop"></div>
+  <div class="sheet-panel" id="sheetPanel" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="sheet-head">
+      <h2 class="sheet-title" id="sheetTitle">엽서 꾸미기</h2>
+      <button type="button" class="sheet-close" id="btnCloseSheet" aria-label="닫기">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="inpTo">받는 사람</label>
+      <input class="field-input" id="inpTo" type="text" maxlength="24" autocomplete="off" placeholder="소중한 당신께">
+    </div>
+    <div class="field">
+      <label class="field-label" for="inpFrom">보내는 사람</label>
+      <input class="field-input" id="inpFrom" type="text" maxlength="24" autocomplete="off" placeholder="영민 드림">
+    </div>
+    <div class="field">
+      <label class="field-label" for="inpMsg">메시지</label>
+      <textarea class="field-input field-textarea" id="inpMsg" rows="4" maxlength="180" placeholder="따뜻한 크리스마스 문구를 적어 보세요"></textarea>
+    </div>
+    <div class="field">
+      <span class="field-label" id="lblTheme">엽서 테마</span>
+      <div class="opt-row" role="radiogroup" aria-labelledby="lblTheme">
+        <button type="button" class="theme-opt" id="optThemeClassic" role="radio" aria-checked="true">
+          <span class="sw sw-classic"></span><span class="opt-txt">클래식 레드</span>
+        </button>
+        <button type="button" class="theme-opt" id="optThemeForest" role="radio" aria-checked="false">
+          <span class="sw sw-forest"></span><span class="opt-txt">포레스트 그린</span>
+        </button>
+        <button type="button" class="theme-opt" id="optThemeSnow" role="radio" aria-checked="false">
+          <span class="sw sw-snow"></span><span class="opt-txt">스노우 골드</span>
+        </button>
+      </div>
+    </div>
+    <div class="field">
+      <span class="field-label" id="lblGoal">목표 선물 개수</span>
+      <div class="seg-row" role="radiogroup" aria-labelledby="lblGoal">
+        <button type="button" class="seg-opt" id="optGoal15" role="radio" aria-checked="false">15개</button>
+        <button type="button" class="seg-opt is-on" id="optGoal20" role="radio" aria-checked="true">20개</button>
+        <button type="button" class="seg-opt" id="optGoal30" role="radio" aria-checked="false">30개</button>
+      </div>
+      <p class="field-help">18초 안에 이만큼 모으면 선물이 열려요. 황금 별은 +2개, 눈덩이는 -2개예요.</p>
+    </div>
+
+    <button type="button" class="btn btn-crimson btn-big btn-block" id="btnSaveSettings">저장하고 적용</button>
+    <div class="sheet-foot">
+      <button type="button" class="btn-link" id="btnShareCopy">공유용 링크 보기</button>
+      <textarea id="shareBox" class="share-box" rows="3" readonly hidden aria-label="공유용 링크"></textarea>
+      <p class="share-hint" id="shareHint" hidden>링크를 길게 눌러 복사할 수 있어요.</p>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+  'use strict';
+
+  /* ================= 작은 도구들 ================= */
+  function $(id){ return document.getElementById(id); }
+  function on(el, ev, fn){ if(el && el.addEventListener) el.addEventListener(ev, fn, false); }
+  function clamp(v, a, b){ return v < a ? a : (v > b ? b : v); }
+  function trimVal(v){ return String(v === undefined || v === null ? '' : v).replace(/^\s+|\s+$/g, ''); }
+  /* 저장소를 못 쓰는 화면(보기 전용 링크 등)에서도 이번에 바꾼 내용은 이어지도록 메모리 층을 둔다. */
+  var memStore = {};
+  function lsGet(k){
+    if(Object.prototype.hasOwnProperty.call(memStore, k)) return memStore[k];
+    try { var v = window.localStorage.getItem(k); return (v === null || v === undefined) ? null : String(v); }
+    catch(e){ return null; }
+  }
+  function lsSet(k, v){
+    memStore[k] = String(v);
+    try { window.localStorage.setItem(k, String(v)); return true; }
+    catch(e){ return false; }
+  }
+
+  /* ================= 기본값과 주제 ================= */
+  var DURATION = 18;
+  var DEFAULT_GOAL = 20;
+  /* 게임 밸런스 상수 (balance_sim.py 가 같은 값을 읽어 시뮬레이션한다) */
+  var CATCH_SCALE = 0.85;      /* 보따리 받침 판정 반폭 (기존 42 + r*0.3)을 15% 줄인다 */
+  var SPAWN_PAD = 46;          /* 선물이 떨어지는 좌우 여백 */
+  var SPAWN_MIN_GAP = 120;     /* 연속 선물의 최소 좌우 간격: 좌우로 부지런히 움직여야 받는다 */
+  var SNOW_CHANCE = 0.25;      /* 눈덩이 등장 확률 (연달아 나오지 않게 걸러 실제 비중 ~19%) */
+  var THEME_ORDER = ['classic', 'forest', 'snow'];
+  var GOALS = [15, 20, 30];
+  var CHAR_ORDER = ['girl', 'boy'];
+  var DEFAULTS = {
+    to: '소중한 당신께',
+    from: '영민 드림',
+    msg: '올 한 해도 정말 수고 많았어요.\n따뜻하고 웃음 가득한 크리스마스 보내세요! 🎄',
+    theme: 'classic',
+    goal: DEFAULT_GOAL,
+    char: 'girl'
+  };
+  var KEY = { to:'xmas.to', from:'xmas.from', msg:'xmas.msg', theme:'xmas.theme', goal:'xmas.goal', muted:'xmas.muted', char:'xmas.char' };
+
+  /* ================= 주소 파라미터 (?to=&from=&msg=&theme=&goal=&char=) ================= */
+  var urlCfg = {};
+  (function(){
+    var s = (window.location && window.location.search) || '';
+    if(s.charAt(0) === '?') s = s.slice(1);
+    var q = {};
+    if(s){
+      var parts = s.split('&');
+      for(var i=0;i<parts.length;i++){
+        if(!parts[i]) continue;
+        var eq = parts[i].indexOf('=');
+        var rk = eq >= 0 ? parts[i].slice(0, eq) : parts[i];
+        var rv = eq >= 0 ? parts[i].slice(eq + 1) : '';
+        try {
+          rk = decodeURIComponent(rk.replace(/\+/g, ' '));
+          rv = decodeURIComponent(rv.replace(/\+/g, ' '));
+        } catch(e){}
+        q[rk] = rv;
+      }
+    }
+    if(q.to !== undefined && trimVal(q.to)) urlCfg.to = trimVal(q.to).slice(0, 24);
+    if(q.from !== undefined && trimVal(q.from)) urlCfg.from = trimVal(q.from).slice(0, 24);
+    if(q.msg !== undefined && trimVal(q.msg)) urlCfg.msg = String(q.msg).slice(0, 180);
+    if(q.theme !== undefined && THEME_ORDER.indexOf(q.theme) >= 0) urlCfg.theme = q.theme;
+    if(q.goal !== undefined){
+      var g = parseInt(q.goal, 10);
+      if(GOALS.indexOf(g) >= 0) urlCfg.goal = g;
+    }
+    if(q.char !== undefined && CHAR_ORDER.indexOf(q.char) >= 0) urlCfg.char = q.char;
+  })();
+
+  /* 저장된(또는 주소로 받은) 캐릭터. 고른 적이 없으면 null */
+  function savedCharOrNull(){
+    var ch = urlCfg.char !== undefined ? urlCfg.char : lsGet(KEY.char);
+    return CHAR_ORDER.indexOf(ch) >= 0 ? ch : null;
+  }
+
+  /* 파라미터가 있으면 저장값보다 우선. 사용자가 직접 저장하면 파라미터를 비우고 저장값을 쓴다. */
+  function getCfg(){
+    var to = urlCfg.to !== undefined ? urlCfg.to : lsGet(KEY.to);
+    if(!trimVal(to)) to = DEFAULTS.to;
+    var from = urlCfg.from !== undefined ? urlCfg.from : lsGet(KEY.from);
+    if(!trimVal(from)) from = DEFAULTS.from;
+    var msg = urlCfg.msg !== undefined ? urlCfg.msg : lsGet(KEY.msg);
+    if(!trimVal(msg)) msg = DEFAULTS.msg;
+    var theme = urlCfg.theme !== undefined ? urlCfg.theme : lsGet(KEY.theme);
+    if(THEME_ORDER.indexOf(theme) < 0) theme = DEFAULTS.theme;
+    var goal = urlCfg.goal !== undefined ? urlCfg.goal : parseInt(lsGet(KEY.goal), 10);
+    /* 예전 저장값(5·7·10개 — 예전 화면의 선택지와 옛 기본값 7개)이나 범위 밖 저장값은 무시하고 새 기본값(20개)으로 돌아간다. */
+    if(GOALS.indexOf(goal) < 0) goal = DEFAULTS.goal;
+    var muted = lsGet(KEY.muted) === '1';
+    var ch = urlCfg.char !== undefined ? urlCfg.char : lsGet(KEY.char);
+    if(CHAR_ORDER.indexOf(ch) < 0) ch = DEFAULTS.char;
+    return { to: to, from: from, msg: msg, theme: theme, goal: goal, muted: muted, char: ch };
+  }
+
+  /* ================= 소리 (AudioContext 합성) ================= */
+  var AC = window.AudioContext || window.webkitAudioContext || null;
+  var audioCtx = null;
+  var muted = getCfg().muted;
+
+  function ensureAudio(){
+    if(!AC) return null;
+    if(!audioCtx){
+      try { audioCtx = new AC(); } catch(e){ audioCtx = null; }
+    }
+    if(audioCtx && audioCtx.state === 'suspended' && audioCtx.resume){
+      try { audioCtx.resume(); } catch(e){}
+    }
+    return audioCtx;
+  }
+  function tone(freq, offset, dur, vol, type){
+    if(muted) return;
+    var ctx = ensureAudio();
+    if(!ctx) return;
+    try {
+      var t0 = ctx.currentTime + (offset || 0);
+      var osc = ctx.createOscillator();
+      var g = ctx.createGain();
+      osc.type = type || 'triangle';
+      osc.frequency.setValueAtTime(freq, t0);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(vol || 0.12, t0 + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + dur + 0.03);
+    } catch(e){}
+  }
+  function bell(freq, offset, dur, vol){
+    tone(freq, offset, dur, vol || 0.1, 'triangle');
+    tone(freq * 2, offset, dur * 0.6, (vol || 0.1) * 0.32, 'sine');
+  }
+  function sfxCatch(isStar){
+    if(muted) return;
+    if(isStar){
+      bell(1318.5, 0, 0.22, 0.1);
+      bell(1568.0, 0.07, 0.22, 0.1);
+      bell(2093.0, 0.14, 0.3, 0.11);
+    } else {
+      bell(1046.5, 0, 0.18, 0.09);
+    }
+  }
+  function sfxWin(){
+    if(muted) return;
+    /* 징글벨 첫 구절: 미 미 미 / 미 미 미 / 미 솔 도 레 미 */
+    var notes = [659.25, 659.25, 659.25, 659.25, 659.25, 659.25, 659.25, 783.99, 523.25, 587.33, 659.25];
+    for(var i=0;i<notes.length;i++){ bell(notes[i], i * 0.145, 0.34, 0.11); }
+  }
+  function sfxOver(){
+    if(muted) return;
+    bell(783.99, 0, 0.3, 0.08);
+    bell(659.25, 0.2, 0.45, 0.08);
+  }
+  function sfxSnow(){
+    /* 눈덩이에 맞았을 때: 낮게 쿵 떨어지는 소리 + 차가운 팅 */
+    if(muted) return;
+    tone(196.0, 0, 0.2, 0.13, 'sine');
+    tone(146.8, 0.02, 0.24, 0.1, 'triangle');
+    bell(392.0, 0, 0.12, 0.05);
+  }
+  function sfxPick(){
+    if(muted) return;
+    bell(987.77, 0, 0.12, 0.06);
+    bell(1318.5, 0.06, 0.16, 0.06);
+  }
+  function sfxOpen(){
+    if(muted) return;
+    /* 선물 뚜껑이 팡! 하고 열리는 밝은 벨 소리 */
+    var notes = [1046.5, 1318.5, 1568.0, 2093.0, 2637.0];
+    for(var i=0;i<notes.length;i++){ bell(notes[i], i * 0.07, 0.36, 0.11); }
+  }
+  function updateMuteUI(){
+    var b = $('btnMute');
+    if(!b) return;
+    if(!AC){ b.hidden = true; return; }
+    b.hidden = false;
+    b.className = muted ? 'mute is-muted' : 'mute';
+    b.setAttribute('aria-pressed', muted ? 'true' : 'false');
+    b.setAttribute('aria-label', muted ? '소리 켜기' : '소리 끄기');
+  }
+  function toggleMute(){
+    muted = !muted;
+    lsSet(KEY.muted, muted ? '1' : '0');
+    updateMuteUI();
+    if(muted){ pauseBgm(); pauseSummer(); }
+    else { startBgm(); bell(880, 0, 0.12, 0.06); }
+  }
+
+  /* ================= 배경음악 (1~5단계 bgm.m4a → 6단계 summer.m4a, 첫 터치 후 재생 · 음소거 토글과 연동) ================= */
+  var bgm = $('bgm');
+  var summer = $('summer');
+  var BGM_VOLUME = 0.15;
+  var SUMMER_VOLUME = 0.30;
+  var FADE_STEP_MS = 40;
+  var musicMode = 'bgm';        /* bgm | summer */
+  var bgmFadeTimer = null, summerFadeTimer = null;
+
+  function initBgm(){
+    if(bgm){ try { bgm.loop = true; bgm.volume = BGM_VOLUME; bgm.currentTime = 0; } catch(e){} }
+    if(summer){ try { summer.loop = true; summer.volume = SUMMER_VOLUME; summer.currentTime = 0; } catch(e){} }
+  }
+  function clearBgmFade(){
+    if(bgmFadeTimer){ clearInterval(bgmFadeTimer); bgmFadeTimer = null; }
+  }
+  function clearSummerFade(){
+    if(summerFadeTimer){ clearInterval(summerFadeTimer); summerFadeTimer = null; }
+  }
+  function startBgm(){
+    /* 모바일 웹뷰는 첫 사용자 터치 전 자동 재생을 막는다. 터치 핸들러 안에서 불러야 재생된다. */
+    if(muted) return;
+    if(musicMode === 'summer'){ startSummer(); return; }
+    if(!bgm) return;
+    try {
+      clearBgmFade();
+      bgm.volume = BGM_VOLUME;
+      var pr = bgm.play();
+      if(pr && pr.catch){ pr.catch(function(){}); }
+    } catch(e){}
+  }
+  function pauseBgm(){
+    clearBgmFade();
+    if(!bgm) return;
+    try { bgm.pause(); } catch(e){}
+  }
+  function startSummer(){
+    if(muted || !summer) return;
+    try {
+      clearSummerFade();
+      summer.volume = SUMMER_VOLUME;
+      var pr = summer.play();
+      if(pr && pr.catch){ pr.catch(function(){}); }
+    } catch(e){}
+  }
+  function pauseSummer(){
+    clearSummerFade();
+    if(!summer) return;
+    try { summer.pause(); } catch(e){}
+  }
+  /* 5단계에서 선물 상자를 열어 6단계(편지)로 넘어가는 순간:
+     bgm.m4a를 부드럽게 줄여 멈추고 summer.m4a를 이어 올린다. */
+  function switchToSummerMusic(){
+    musicMode = 'summer';
+    clearBgmFade();
+    if(bgm){
+      if(bgm.paused){
+        try { bgm.volume = 0; } catch(e){}
+      } else {
+        var fromV = BGM_VOLUME;
+        try { fromV = bgm.volume; } catch(e){}
+        var steps = Math.max(1, Math.round(500 / FADE_STEP_MS));
+        var i = 0;
+        bgmFadeTimer = setInterval(function(){
+          i++;
+          var v = fromV * (1 - i / steps);
+          if(v < 0) v = 0;
+          try { bgm.volume = v; } catch(e){}
+          if(i >= steps){
+            clearBgmFade();
+            try { bgm.pause(); } catch(e){}
+          }
+        }, FADE_STEP_MS);
+      }
+    }
+    clearSummerFade();
+    if(summer){
+      try { summer.currentTime = 0; summer.volume = 0; } catch(e){}
+      if(muted){
+        try { summer.pause(); } catch(e){}
+      } else {
+        try {
+          var prs = summer.play();
+          if(prs && prs.catch){ prs.catch(function(){}); }
+        } catch(e){}
+        var steps2 = Math.max(1, Math.round(400 / FADE_STEP_MS));
+        var j = 0;
+        summerFadeTimer = setInterval(function(){
+          j++;
+          var v2 = SUMMER_VOLUME * (j / steps2);
+          if(v2 > SUMMER_VOLUME) v2 = SUMMER_VOLUME;
+          try { summer.volume = v2; } catch(e){}
+          if(j >= steps2) clearSummerFade();
+        }, FADE_STEP_MS);
+      }
+    }
+  }
+
+  /* ================= 배경: 밤하늘 별 + 눈 ================= */
+  (function initSnow(){
+    var cv = $('snow');
+    if(!cv || !cv.getContext) return;
+    var ctx = cv.getContext('2d');
+    var W = 0, H = 0, flakes = [], stars = [];
+
+    function build(){
+      flakes = [];
+      var n = Math.round(Math.min(70, Math.max(34, W / 8)));
+      for(var i=0;i<n;i++){
+        flakes.push({
+          x: Math.random() * W, y: Math.random() * H,
+          r: 1 + Math.random() * 2.4,
+          vy: 12 + Math.random() * 30,
+          sway: 8 + Math.random() * 22,
+          ph: Math.random() * 6.283,
+          fr: 0.4 + Math.random() * 0.9,
+          a: 0.35 + Math.random() * 0.5
+        });
+      }
+      stars = [];
+      var ns = Math.min(90, Math.round(W * H / 9000));
+      for(var j=0;j<ns;j++){
+        stars.push({
+          x: Math.random() * W, y: Math.random() * H * 0.72,
+          r: 0.5 + Math.random() * 1.1,
+          ph: Math.random() * 6.283,
+          fr: 0.4 + Math.random() * 1.2,
+          a: 0.25 + Math.random() * 0.5
+        });
+      }
+    }
+    function resize(){
+      var dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = window.innerWidth || 390;
+      H = window.innerHeight || 844;
+      cv.width = Math.floor(W * dpr);
+      cv.height = Math.floor(H * dpr);
+      if(ctx.setTransform) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      build();
+    }
+    var last = 0, t = 0;
+    function frame(now){
+      if(!last) last = now;
+      var dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+      last = now;
+      t += dt;
+      ctx.clearRect(0, 0, W, H);
+      var i, s, x;
+      ctx.fillStyle = '#F8E8C2';
+      for(i=0;i<stars.length;i++){
+        s = stars[i];
+        ctx.globalAlpha = s.a * (0.55 + 0.45 * Math.sin(t * s.fr + s.ph));
+        ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.283); ctx.fill();
+      }
+      ctx.fillStyle = '#FFFFFF';
+      for(i=0;i<flakes.length;i++){
+        s = flakes[i];
+        s.y += s.vy * dt;
+        if(s.y > H + 6){ s.y = -6; s.x = Math.random() * W; }
+        x = s.x + Math.sin(t * s.fr + s.ph) * s.sway;
+        ctx.globalAlpha = s.a;
+        ctx.beginPath(); ctx.arc(x, s.y, s.r, 0, 6.283); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      requestAnimationFrame(frame);
+    }
+    resize();
+    on(window, 'resize', resize);
+    requestAnimationFrame(frame);
+  })();
+
+  /* ================= ② 게임: 떨어지는 선물 받기 ================= */
+  var gameCanvas = $('gameCanvas');
+  var gctx = gameCanvas.getContext('2d');
+  var GW = 0, GH = 0, dprG = 1;
+  var phase = 'char';           /* char | santa | running | celebrating | over | thanks | gift | giftOpen | card */
+  var chosenChar = savedCharOrNull();             /* Step 1에서 고른 캐릭터 (girl/boy), 고른 적 없으면 null */
+  var charType = chosenChar || DEFAULTS.char;     /* 지금 게임에 나오는 캐릭터 */
+  var giftTimer = null;
+  var score = 0, elapsed = 0, goal = DEFAULT_GOAL;
+  var items = [], parts = [], pops = [];
+  var catcher = { x: 0, target: 0, bump: 0, hit: 0 };
+  var keys = { left: false, right: false };
+  var spawnTimer = 0, spawnIdx = 0, lastStar = false, lastSnow = false, lastSpawnX = null;
+  var winT = 0, nextBurst = 0;
+  var catchEnabled = true;      /* 테스트 훅에서만 끈다 */
+  var spawnHold = false;        /* 테스트 훅에서만 켠다 */
+  var winTimer = null, cardTimers = [];
+  var looping = false, rafId = 0, lastT = 0;
+
+  var GIFT_COLORS = [
+    { body:'#B22234', lid:'#CB3A48', ribbon:'#F3D9A4', rib2:'#7E1420' },
+    { body:'#1E5B3E', lid:'#2C7452', ribbon:'#F1D9B0', rib2:'#143F2A' },
+    { body:'#C99A3F', lid:'#DDB55E', ribbon:'#7E1A27', rib2:'#8E6A22' },
+    { body:'#5B3A8A', lid:'#7350A8', ribbon:'#F3D9A4', rib2:'#3B2560' }
+  ];
+
+  function sackBaseY(){ return GH - Math.max(96, Math.round(GH * 0.145)); }
+  function sackTopY(){ return sackBaseY() - 72; }
+
+  function resizeGame(){
+    if(!gameCanvas.getBoundingClientRect) return;
+    var rect = gameCanvas.getBoundingClientRect();
+    GW = Math.max(1, Math.round(rect.width));
+    GH = Math.max(1, Math.round(rect.height));
+    dprG = Math.min(window.devicePixelRatio || 1, 2);
+    gameCanvas.width = Math.round(GW * dprG);
+    gameCanvas.height = Math.round(GH * dprG);
+    if(gctx.setTransform) gctx.setTransform(dprG, 0, 0, dprG, 0, 0);
+    var lo = 52, hi = Math.max(52, GW - 52);
+    catcher.x = clamp(catcher.x || GW / 2, lo, hi);
+    catcher.target = clamp(catcher.target || GW / 2, lo, hi);
+  }
+
+  function spawnInterval(){
+    if(goal <= 15) return 0.78;
+    if(goal >= 30) return 0.36;
+    return 0.58;
+  }
+  /* 이전 선물과 최소 SPAWN_MIN_GAP 만큼 떨어진 자리에서 떨어뜨려 좌우로 움직이게 한다. */
+  function pickSpawnX(){
+    var lo = SPAWN_PAD, hi = Math.max(SPAWN_PAD + 1, GW - SPAWN_PAD);
+    var span = hi - lo;
+    var x = lo + Math.random() * span;
+    if(lastSpawnX !== null){
+      var gap = Math.min(SPAWN_MIN_GAP, span * 0.5);
+      if(Math.abs(x - lastSpawnX) < gap){
+        var w1 = Math.max(0, (lastSpawnX - gap) - lo);
+        var w2 = Math.max(0, hi - (lastSpawnX + gap));
+        var total = w1 + w2;
+        if(total > 0){
+          var pick = Math.random() * total;
+          x = pick < w1 ? (lo + pick) : ((lastSpawnX + gap) + (pick - w1));
+        }
+      }
+    }
+    lastSpawnX = x;
+    return x;
+  }
+  function spawnItem(forcedKind, forcedX){
+    var x = forcedX !== undefined ? forcedX : pickSpawnX();
+    var kind = forcedKind || 'gift';
+    if(!forcedKind && spawnIdx >= 2){
+      var roll = Math.random();
+      var starChance = goal >= 10 ? 0.14 : 0.12;
+      if(!lastStar && roll < starChance) kind = 'star';
+      else if(!lastSnow && roll >= starChance && roll < starChance + SNOW_CHANCE) kind = 'snowball';
+    }
+    lastStar = (kind === 'star');
+    lastSnow = (kind === 'snowball');
+    spawnIdx++;
+    var speedScale = Math.max(0.85, GH / 620);
+    var item = {
+      kind: kind,
+      variant: Math.floor(Math.random() * 4),
+      baseX: x, x: x, y: -34,
+      r: kind === 'star' ? 22 : 24,
+      vy: (185 + Math.random() * 60) * speedScale,
+      sway: 11 + Math.random() * 13,
+      fr: 1.1 + Math.random() * 0.7,
+      ph: Math.random() * 6.283,
+      age: 0, dead: false
+    };
+    items.push(item);
+    return item;
+  }
+  function burst(x, y, n, power){
+    var cols = ['#FFD37A', '#FFF1CC', '#F26B7A', '#7BE0A8', '#F3D48A'];
+    for(var i=0;i<n;i++){
+      var a = (Math.PI * 2) * (i / n) + Math.random() * 0.28;
+      var sp = power * (0.35 + Math.random() * 0.75);
+      parts.push({
+        x: x, y: y,
+        vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 30,
+        life: 0.9 + Math.random() * 0.5, age: 0,
+        size: 2 + Math.random() * 3,
+        col: cols[i % cols.length],
+        star: (i % 5 === 0)
+      });
+    }
+  }
+  function addPop(x, y, text, big, bad){
+    pops.push({ x: x, y: y, text: text, age: 0, life: 0.9, big: !!big, bad: !!bad });
+  }
+  function addSparks(x, y, col, n){
+    for(var i=0;i<n;i++){
+      var a = Math.random() * 6.283, sp = 50 + Math.random() * 90;
+      parts.push({
+        x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 20,
+        life: 0.5 + Math.random() * 0.25, age: 0,
+        size: 1.6 + Math.random() * 2.2, col: col, star: false
+      });
+    }
+  }
+
+  function updateHud(){
+    if(!GW) return;
+    var shown = Math.min(score, goal);
+    $('hudScore').textContent = shown + ' / ' + goal;
+    $('hudBar').style.width = Math.round((shown / goal) * 100) + '%';
+    var left = Math.max(0, DURATION - elapsed);
+    $('hudTime').textContent = Math.ceil(left) + '초';
+    var low = left <= 5 && phase === 'running';
+    $('hudTime').className = 'hud-time' + (low ? ' is-low' : '');
+    var track = $('hudTrack');
+    if(track){
+      track.setAttribute('aria-valuemax', String(goal));
+      track.setAttribute('aria-valuenow', String(shown));
+    }
+  }
+
+  function onCatch(it){
+    if(it.kind === 'snowball'){
+      /* 눈덩이: 2개 깎이고(0 아래로는 안 내려감) 보따리가 흔들린다 */
+      score = Math.max(0, score - 2);
+      catcher.bump = 1;
+      catcher.hit = 1;
+      addPop(it.x, it.y - 10, '-2', false, true);
+      addSparks(it.x, it.y, '#7FC8F0', 10);
+      sfxSnow();
+      updateHud();
+      return;
+    }
+    var isStar = it.kind === 'star';
+    score += isStar ? 2 : 1;
+    catcher.bump = 1;
+    addPop(it.x, it.y - 10, '+' + (isStar ? 2 : 1) + (isStar ? ' ★' : ''), isStar);
+    addSparks(it.x, it.y, isStar ? '#FFE08A' : '#FFF1CC', 8);
+    sfxCatch(isStar);
+    updateHud();
+    if(score >= goal) winRound();
+  }
+
+  function winRound(){
+    if(phase !== 'running') return;
+    phase = 'celebrating';
+    winT = 0; nextBurst = 0;
+    $('winFlash').hidden = false;
+    sfxWin();
+    burst(GW / 2, Math.max(120, sackTopY() - 150), 36, 260);
+    burst(catcher.x, sackTopY() - 6, 20, 190);
+    updateHud();
+    if(winTimer) clearTimeout(winTimer);
+    winTimer = setTimeout(function(){
+      winTimer = null;
+      if(phase === 'celebrating') goThanks();
+    }, 1500);
+  }
+
+  function endRound(won){
+    if(phase !== 'running') return;
+    if(won){ winRound(); return; }
+    phase = 'over';
+    sfxOver();
+    var got = score;
+    var sub = DURATION + '초 동안 ' + got + '개를 모았어요 · 목표 ' + goal + '개';
+    if(got >= goal - 2 && got < goal) sub = '한두 개만 더 모으면 됐어요! (' + got + ' / ' + goal + ')';
+    $('overSub').textContent = sub;
+    $('overPanel').hidden = false;
+    updateHud();
+  }
+
+  function startGame(){
+    var cfg = getCfg();
+    goal = cfg.goal;
+    startBgm();
+    if(chosenChar) charType = chosenChar;
+    score = 0; elapsed = 0; items = []; parts = []; pops = [];
+    spawnTimer = 0.35; spawnIdx = 0; lastStar = false; lastSnow = false; lastSpawnX = null;
+    winT = 0; nextBurst = 0;
+    catchEnabled = true;
+    spawnHold = false;
+    phase = 'running';
+    if(winTimer){ clearTimeout(winTimer); winTimer = null; }
+    if(giftTimer){ clearTimeout(giftTimer); giftTimer = null; }
+    stopGiftFx();
+    clearCardTimers();
+    $('overPanel').hidden = true;
+    $('winFlash').hidden = true;
+    showScreen('scr-game');
+    resizeGame();
+    catcher.x = GW / 2; catcher.target = GW / 2; catcher.bump = 0; catcher.hit = 0;
+    keys.left = false; keys.right = false;
+    updateHud();
+    if(!muted) ensureAudio();
+    startLoop();
+  }
+
+  function startLoop(){
+    if(looping) return;
+    looping = true; lastT = 0;
+    rafId = requestAnimationFrame(tick);
+  }
+  function stopLoop(){
+    looping = false;
+    if(rafId && window.cancelAnimationFrame) {
+      try { window.cancelAnimationFrame(rafId); } catch(e){}
+    }
+    rafId = 0;
+  }
+  function tick(now){
+    if(!looping) return;
+    if(!lastT) lastT = now;
+    var dt = Math.min(0.05, Math.max(0, (now - lastT) / 1000));
+    lastT = now;
+    if(dt > 0) updateGame(dt);
+    drawGame();
+    if(looping) rafId = requestAnimationFrame(tick);
+  }
+
+  function updateGame(dt){
+    var i, arr;
+
+    /* 반짝임·점수 팝 이동 */
+    arr = [];
+    for(i=0;i<parts.length;i++){
+      var p = parts[i];
+      p.age += dt;
+      if(p.age < p.life){
+        p.vy += 210 * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vx *= Math.max(0, 1 - 1.1 * dt);
+        arr.push(p);
+      }
+    }
+    parts = arr;
+    arr = [];
+    for(i=0;i<pops.length;i++){
+      var q = pops[i];
+      q.age += dt;
+      q.y -= 46 * dt;
+      if(q.age < q.life) arr.push(q);
+    }
+    pops = arr;
+
+    /* 자루 이동 */
+    if(keys.left) catcher.target -= 520 * dt;
+    if(keys.right) catcher.target += 520 * dt;
+    catcher.target = clamp(catcher.target, 52, Math.max(52, GW - 52));
+    catcher.x += (catcher.target - catcher.x) * Math.min(1, dt * 15);
+    catcher.bump = Math.max(0, catcher.bump - dt * 3.6);
+    catcher.hit = Math.max(0, catcher.hit - dt * 3.2);
+
+    if(phase === 'running'){
+      elapsed += dt;
+      spawnTimer -= dt;
+      if(!spawnHold && spawnTimer <= 0 && elapsed < DURATION){
+        spawnItem();
+        spawnTimer = spawnInterval() + (Math.random() * 0.08 - 0.04);
+      }
+      var topY = sackTopY();
+      for(i=0;i<items.length;i++){
+        var it = items[i];
+        if(it.dead) continue;
+        it.age += dt;
+        it.y += it.vy * dt;
+        it.x = it.baseX + Math.sin(it.age * it.fr + it.ph) * it.sway;
+        if(it.y > GH + 42){ it.dead = true; continue; }
+        if(catchEnabled && it.y + it.r >= topY + 2 && it.y - it.r <= topY + 38){
+          var reach = (42 + it.r * 0.3) * CATCH_SCALE;
+          if(Math.abs(it.x - catcher.x) <= reach){
+            it.dead = true;
+            onCatch(it);
+            if(phase !== 'running') break;
+          }
+        }
+      }
+      arr = [];
+      for(i=0;i<items.length;i++){ if(!items[i].dead) arr.push(items[i]); }
+      items = arr;
+      updateHud();
+      if(phase === 'running' && elapsed >= DURATION) endRound(false);
+    } else if(phase === 'celebrating'){
+      winT += dt;
+      if(nextBurst < 7 && winT >= nextBurst * 0.2){
+        var bx = GW * (0.14 + Math.random() * 0.72);
+        var by = GH * (0.14 + Math.random() * 0.36);
+        burst(bx, by, 24, 200 + Math.random() * 70);
+        nextBurst++;
+      }
+    }
+  }
+
+  /* ================= 게임 그리기 ================= */
+  function rr(c, x, y, w, h, r){
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.lineTo(x + w - r, y);
+    c.quadraticCurveTo(x + w, y, x + w, y + r);
+    c.lineTo(x + w, y + h - r);
+    c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    c.lineTo(x + r, y + h);
+    c.quadraticCurveTo(x, y + h, x, y + h - r);
+    c.lineTo(x, y + r);
+    c.quadraticCurveTo(x, y, x + r, y);
+    c.closePath();
+  }
+  function starPath(c, cx, cy, outer, inner, points, rot){
+    c.beginPath();
+    var n = points * 2;
+    for(var i=0;i<n;i++){
+      var rad = (i % 2 === 0) ? outer : inner;
+      var a = -Math.PI / 2 + (rot || 0) + i * Math.PI / points;
+      var px = cx + Math.cos(a) * rad;
+      var py = cy + Math.sin(a) * rad;
+      if(i === 0) c.moveTo(px, py); else c.lineTo(px, py);
+    }
+    c.closePath();
+  }
+  function drawPine(c, x, baseY, w, h){
+    c.beginPath();
+    c.moveTo(x, baseY - h);
+    c.lineTo(x + w * 0.55, baseY - h * 0.5);
+    c.lineTo(x + w * 0.3, baseY - h * 0.5);
+    c.lineTo(x + w * 0.7, baseY - h * 0.18);
+    c.lineTo(x + w * 0.38, baseY - h * 0.18);
+    c.lineTo(x + w * 0.8, baseY);
+    c.lineTo(x - w * 0.8, baseY);
+    c.lineTo(x - w * 0.38, baseY - h * 0.18);
+    c.lineTo(x - w * 0.7, baseY - h * 0.18);
+    c.lineTo(x - w * 0.3, baseY - h * 0.5);
+    c.lineTo(x - w * 0.55, baseY - h * 0.5);
+    c.closePath();
+    c.fill();
+  }
+  function drawBackdrop(){
+    var horizon = GH - Math.max(120, GH * 0.17);
+    gctx.fillStyle = 'rgba(8,26,24,0.85)';
+    drawPine(gctx, 38, horizon + 26, 46, 76);
+    drawPine(gctx, 86, horizon + 18, 34, 58);
+    drawPine(gctx, GW - 44, horizon + 24, 50, 82);
+    drawPine(gctx, GW - 96, horizon + 16, 30, 52);
+    gctx.fillStyle = 'rgba(214,228,232,0.20)';
+    gctx.beginPath();
+    gctx.moveTo(0, horizon + 40);
+    gctx.quadraticCurveTo(GW * 0.3, horizon + 8, GW * 0.62, horizon + 34);
+    gctx.quadraticCurveTo(GW * 0.85, horizon + 52, GW, horizon + 28);
+    gctx.lineTo(GW, GH); gctx.lineTo(0, GH); gctx.closePath(); gctx.fill();
+    gctx.fillStyle = 'rgba(236,243,245,0.22)';
+    gctx.beginPath();
+    gctx.moveTo(0, GH - 34);
+    gctx.quadraticCurveTo(GW * 0.4, GH - 62, GW, GH - 36);
+    gctx.lineTo(GW, GH); gctx.lineTo(0, GH); gctx.closePath(); gctx.fill();
+  }
+  function drawGift(it){
+    var c = GIFT_COLORS[it.variant % 4];
+    var w = 42, h = 36;
+    gctx.save();
+    gctx.translate(it.x, it.y);
+    gctx.rotate(Math.sin(it.age * it.fr * 0.8 + it.ph) * 0.16);
+    gctx.fillStyle = c.body;
+    rr(gctx, -w/2, -h/2 + 5, w, h - 5, 5); gctx.fill();
+    gctx.fillStyle = c.lid;
+    rr(gctx, -w/2 - 3, -h/2 - 1, w + 6, 13, 4); gctx.fill();
+    gctx.fillStyle = c.ribbon;
+    gctx.fillRect(-4, -h/2 + 5, 8, h - 10);
+    gctx.fillRect(-w/2 - 3, -h/2 + 2, w + 6, 6);
+    gctx.beginPath(); gctx.arc(-7, -h/2 - 4, 6, 0, Math.PI * 2); gctx.fill();
+    gctx.beginPath(); gctx.arc(7, -h/2 - 4, 6, 0, Math.PI * 2); gctx.fill();
+    gctx.fillStyle = c.rib2;
+    gctx.beginPath(); gctx.arc(0, -h/2 - 3, 3.4, 0, Math.PI * 2); gctx.fill();
+    gctx.strokeStyle = 'rgba(255,255,255,0.28)';
+    gctx.lineWidth = 1.4;
+    gctx.beginPath(); gctx.moveTo(-w/2 + 5, -h/2 + 9); gctx.lineTo(-w/2 + 5, h/2 - 4); gctx.stroke();
+    gctx.restore();
+  }
+  function drawStarItem(it){
+    gctx.save();
+    gctx.translate(it.x, it.y);
+    var g = gctx.createRadialGradient(0, 0, 2, 0, 0, 36);
+    g.addColorStop(0, 'rgba(255,224,140,0.55)');
+    g.addColorStop(1, 'rgba(255,224,140,0)');
+    gctx.fillStyle = g;
+    gctx.beginPath(); gctx.arc(0, 0, 36, 0, Math.PI * 2); gctx.fill();
+    gctx.rotate(Math.sin(it.age * it.fr * 0.9 + it.ph) * 0.25);
+    gctx.fillStyle = '#FFD674';
+    gctx.strokeStyle = '#B9822B';
+    gctx.lineWidth = 2;
+    starPath(gctx, 0, 0, 21, 9.5, 5, 0);
+    gctx.fill(); gctx.stroke();
+    gctx.fillStyle = 'rgba(255,255,255,0.55)';
+    gctx.beginPath(); gctx.arc(-4, -5, 3, 0, Math.PI * 2); gctx.fill();
+    gctx.restore();
+  }
+  function drawSnowball(it){
+    gctx.save();
+    gctx.translate(it.x, it.y);
+    gctx.rotate(Math.sin(it.age * it.fr * 0.9 + it.ph) * 0.2);
+    /* 차가운 푸른 빛무리 */
+    var g = gctx.createRadialGradient(0, 0, 4, 0, 0, 37);
+    g.addColorStop(0, 'rgba(130,205,255,0.45)');
+    g.addColorStop(1, 'rgba(130,205,255,0)');
+    gctx.fillStyle = g;
+    gctx.beginPath(); gctx.arc(0, 0, 37, 0, Math.PI * 2); gctx.fill();
+    /* 뾰족한 얼음 반짝이 6개 */
+    gctx.fillStyle = '#CFEEFF';
+    for(var i=0;i<6;i++){
+      var a = i * Math.PI / 3 + 0.35;
+      starPath(gctx, Math.cos(a) * 26, Math.sin(a) * 26, 6, 2.4, 4, a);
+      gctx.fill();
+    }
+    /* 몸통: 흰 눈에 하늘색 음영, 진한 하늘색 윤곽 */
+    var body = gctx.createRadialGradient(-7, -8, 3, 0, 0, 24);
+    body.addColorStop(0, '#FFFFFF');
+    body.addColorStop(0.55, '#DDF2FF');
+    body.addColorStop(1, '#8FCDEF');
+    gctx.fillStyle = body;
+    gctx.beginPath(); gctx.arc(0, 0, 21, 0, Math.PI * 2); gctx.fill();
+    gctx.strokeStyle = '#2F6FAE';
+    gctx.lineWidth = 2.6;
+    gctx.stroke();
+    /* 장난기 어린 표정: 치켜올린 눈썹 + 씨익 웃음 */
+    gctx.lineCap = 'round';
+    gctx.strokeStyle = '#2F6FAE';
+    gctx.lineWidth = 2.4;
+    gctx.beginPath(); gctx.moveTo(-12, -6); gctx.lineTo(-4, -2.6); gctx.stroke();
+    gctx.beginPath(); gctx.moveTo(12, -6); gctx.lineTo(4, -2.6); gctx.stroke();
+    gctx.fillStyle = '#1F4E7F';
+    gctx.beginPath(); gctx.arc(-6.5, 1.5, 2.7, 0, Math.PI * 2); gctx.fill();
+    gctx.beginPath(); gctx.arc(6.5, 1.5, 2.7, 0, Math.PI * 2); gctx.fill();
+    gctx.strokeStyle = '#1F4E7F';
+    gctx.lineWidth = 2.2;
+    gctx.beginPath(); gctx.arc(0, 6, 6.5, 0.14 * Math.PI, 0.86 * Math.PI); gctx.stroke();
+    /* 반짝 하이라이트 */
+    gctx.fillStyle = 'rgba(255,255,255,0.92)';
+    gctx.beginPath(); gctx.arc(-9, -9, 3.6, 0, Math.PI * 2); gctx.fill();
+    gctx.restore();
+  }
+  function catcherColors(){
+    if(charType === 'boy'){
+      return { hair:'#4A2E1E', outfit:'#2E7D52', trim:'#FFF4DC', scarf:'#C2283B', legs:'#2F5D6B', hat:'#D32F3F', hairStyle:'boy' };
+    }
+    return { hair:'#6B3E26', outfit:'#C2283B', trim:'#FFF4DC', scarf:'#2E7D52', legs:'#F6E7C8', hat:'#D32F3F', hairStyle:'girl' };
+  }
+
+  function drawCatcherCharacter(base, rimY, col){
+    var headY = base + 26;
+
+    /* 다리와 부츠 */
+    gctx.fillStyle = col.legs;
+    rr(gctx, -11, base + 62, 8, 15, 3); gctx.fill();
+    rr(gctx, 3, base + 62, 8, 15, 3); gctx.fill();
+    gctx.fillStyle = '#6B4A34';
+    rr(gctx, -14, base + 73, 13, 11, 4); gctx.fill();
+    rr(gctx, 1, base + 73, 13, 11, 4); gctx.fill();
+    gctx.fillStyle = col.trim;
+    rr(gctx, -14, base + 72, 13, 4, 2); gctx.fill();
+    rr(gctx, 1, base + 72, 13, 4, 2); gctx.fill();
+
+    /* 옷 */
+    gctx.fillStyle = col.outfit;
+    gctx.beginPath();
+    gctx.moveTo(-15, base + 38);
+    gctx.quadraticCurveTo(-19, base + 50, -16, base + 64);
+    gctx.lineTo(16, base + 64);
+    gctx.quadraticCurveTo(19, base + 50, 15, base + 38);
+    gctx.quadraticCurveTo(0, base + 32, -15, base + 38);
+    gctx.closePath(); gctx.fill();
+    gctx.fillStyle = col.trim;
+    rr(gctx, -16, base + 58, 32, 7, 3); gctx.fill();
+    gctx.fillStyle = '#F3D48A';
+    gctx.beginPath(); gctx.arc(0, base + 48, 2.4, 0, 6.283); gctx.fill();
+
+    /* 목도리 */
+    gctx.fillStyle = col.scarf;
+    rr(gctx, -14, base + 36, 28, 8, 4); gctx.fill();
+    rr(gctx, 6, base + 41, 8, 12, 3); gctx.fill();
+
+    /* 머리카락(뒤) */
+    if(col.hairStyle === 'girl'){
+      gctx.fillStyle = col.hair;
+      gctx.beginPath(); gctx.arc(-17, headY + 7, 6.5, 0, 6.283); gctx.fill();
+      gctx.beginPath(); gctx.arc(17, headY + 7, 6.5, 0, 6.283); gctx.fill();
+      gctx.beginPath(); gctx.arc(0, headY + 1, 17.5, 0, 6.283); gctx.fill();
+    }
+
+    /* 얼굴 */
+    gctx.fillStyle = '#FBD9B8';
+    gctx.beginPath(); gctx.arc(0, headY, 14.5, 0, 6.283); gctx.fill();
+
+    /* 머리카락(앞) */
+    gctx.fillStyle = col.hair;
+    if(col.hairStyle === 'girl'){
+      gctx.beginPath();
+      gctx.moveTo(-14, headY - 3);
+      gctx.quadraticCurveTo(-12, headY - 16, 0, headY - 16);
+      gctx.quadraticCurveTo(12, headY - 16, 14, headY - 3);
+      gctx.quadraticCurveTo(8, headY - 9, 0, headY - 8);
+      gctx.quadraticCurveTo(-8, headY - 9, -14, headY - 3);
+      gctx.closePath(); gctx.fill();
+      gctx.fillStyle = '#F3D48A';
+      gctx.beginPath(); gctx.arc(-18, headY + 1, 2, 0, 6.283); gctx.fill();
+      gctx.beginPath(); gctx.arc(18, headY + 1, 2, 0, 6.283); gctx.fill();
+    } else {
+      gctx.beginPath();
+      gctx.moveTo(-14, headY - 2);
+      gctx.quadraticCurveTo(-13, headY - 16, 0, headY - 16);
+      gctx.quadraticCurveTo(13, headY - 16, 14, headY - 2);
+      gctx.quadraticCurveTo(9, headY - 7, 5, headY - 9);
+      gctx.lineTo(2, headY - 5);
+      gctx.lineTo(-1, headY - 10);
+      gctx.lineTo(-4, headY - 5);
+      gctx.lineTo(-7, headY - 9);
+      gctx.quadraticCurveTo(-12, headY - 7, -14, headY - 2);
+      gctx.closePath(); gctx.fill();
+    }
+
+    /* 산타 모자 */
+    gctx.fillStyle = '#FFF8EC';
+    rr(gctx, -15, headY - 18, 30, 6, 3); gctx.fill();
+    gctx.fillStyle = col.hat;
+    gctx.beginPath();
+    gctx.moveTo(-13, headY - 14);
+    gctx.quadraticCurveTo(-6, headY - 31, 11, headY - 25);
+    gctx.quadraticCurveTo(14, headY - 19, 13, headY - 13);
+    gctx.closePath(); gctx.fill();
+    gctx.fillStyle = '#FFF8EC';
+    gctx.beginPath(); gctx.arc(12, headY - 25, 4.2, 0, 6.283); gctx.fill();
+
+    /* 표정 */
+    gctx.fillStyle = '#3A2A20';
+    gctx.beginPath(); gctx.arc(-5, headY + 1, 2, 0, 6.283); gctx.fill();
+    gctx.beginPath(); gctx.arc(5, headY + 1, 2, 0, 6.283); gctx.fill();
+    gctx.fillStyle = 'rgba(242,155,155,0.75)';
+    gctx.beginPath(); gctx.arc(-9, headY + 5, 2.6, 0, 6.283); gctx.fill();
+    gctx.beginPath(); gctx.arc(9, headY + 5, 2.6, 0, 6.283); gctx.fill();
+    gctx.strokeStyle = '#A05A44';
+    gctx.lineWidth = 1.6;
+    gctx.lineCap = 'round';
+    gctx.beginPath(); gctx.arc(0, headY + 5, 4, 0.15 * Math.PI, 0.85 * Math.PI); gctx.stroke();
+
+    /* 두 팔: 보따리를 머리 위로 받쳐 듦 */
+    gctx.strokeStyle = col.outfit;
+    gctx.lineWidth = 8;
+    gctx.lineCap = 'round';
+    gctx.beginPath(); gctx.moveTo(-14, base + 42); gctx.lineTo(-40, rimY + 24); gctx.stroke();
+    gctx.beginPath(); gctx.moveTo(14, base + 42); gctx.lineTo(40, rimY + 24); gctx.stroke();
+  }
+
+  function drawSack(rimY){
+    var rim = rimY + 10;
+
+    /* 보따리 몸통 */
+    gctx.fillStyle = '#A81F2E';
+    gctx.beginPath();
+    gctx.moveTo(-44, rim + 2);
+    gctx.quadraticCurveTo(-54, rim + 24, -40, rim + 42);
+    gctx.quadraticCurveTo(0, rim + 52, 40, rim + 42);
+    gctx.quadraticCurveTo(54, rim + 24, 44, rim + 2);
+    gctx.quadraticCurveTo(20, rim - 6, 0, rim - 4);
+    gctx.quadraticCurveTo(-20, rim - 6, -44, rim + 2);
+    gctx.closePath(); gctx.fill();
+
+    /* 자루 입구 안쪽 */
+    gctx.fillStyle = '#5E0E19';
+    gctx.beginPath();
+    gctx.moveTo(-44, rim + 2);
+    gctx.quadraticCurveTo(-20, rim - 8, 0, rim - 6);
+    gctx.quadraticCurveTo(20, rim - 8, 44, rim + 2);
+    gctx.quadraticCurveTo(20, rim + 14, 0, rim + 14);
+    gctx.quadraticCurveTo(-20, rim + 14, -44, rim + 2);
+    gctx.closePath(); gctx.fill();
+
+    /* 크림색 털 테두리 */
+    gctx.strokeStyle = '#F6E7C8';
+    gctx.lineWidth = 5;
+    gctx.lineCap = 'round';
+    gctx.beginPath();
+    gctx.moveTo(-43, rim + 3);
+    gctx.quadraticCurveTo(-20, rim - 7, 0, rim - 5);
+    gctx.quadraticCurveTo(20, rim - 7, 43, rim + 3);
+    gctx.stroke();
+
+    /* 금실 리본 */
+    gctx.strokeStyle = '#E7C16B';
+    gctx.lineWidth = 3.5;
+    gctx.beginPath();
+    gctx.moveTo(-41, rim + 15);
+    gctx.quadraticCurveTo(0, rim + 22, 41, rim + 15);
+    gctx.stroke();
+    gctx.fillStyle = '#E7C16B';
+    gctx.beginPath(); gctx.arc(-7, rim + 20, 4.5, 0, 6.283); gctx.fill();
+    gctx.beginPath(); gctx.arc(7, rim + 20, 4.5, 0, 6.283); gctx.fill();
+    gctx.fillStyle = '#B88B36';
+    gctx.beginPath(); gctx.arc(0, rim + 20, 3, 0, 6.283); gctx.fill();
+
+    /* 앞면에 달린 '보따리' 이름표 */
+    gctx.save();
+    gctx.translate(0, rim + 34);
+    gctx.rotate(-0.05);
+    gctx.fillStyle = '#FFF3D6';
+    rr(gctx, -25, -11, 50, 22, 5); gctx.fill();
+    gctx.strokeStyle = '#D9AE5B';
+    gctx.lineWidth = 1.6;
+    rr(gctx, -25, -11, 50, 22, 5); gctx.stroke();
+    gctx.fillStyle = '#7A3B22';
+    gctx.font = '700 12px Jua, Pretendard, "Malgun Gothic", sans-serif';
+    gctx.textAlign = 'center';
+    gctx.textBaseline = 'middle';
+    gctx.fillText('보따리', 0, 1);
+    gctx.restore();
+
+    /* 윤기와 별 */
+    gctx.strokeStyle = 'rgba(255,255,255,0.18)';
+    gctx.lineWidth = 3;
+    gctx.beginPath();
+    gctx.moveTo(-37, rim + 16);
+    gctx.quadraticCurveTo(-45, rim + 28, -38, rim + 38);
+    gctx.stroke();
+    gctx.fillStyle = 'rgba(255,236,190,0.85)';
+    starPath(gctx, 32, rim + 14, 5.5, 2.5, 5, 0); gctx.fill();
+  }
+
+  function drawCatcher(){
+    var x = catcher.x;
+    var top = sackTopY();
+    var base = sackBaseY();
+    var bumpDrop = Math.sin(catcher.bump * Math.PI) * 4;
+    var rimY = top + bumpDrop;
+    var col = catcherColors();
+    var shake = Math.sin(catcher.hit * Math.PI * 4) * 9 * catcher.hit;
+    gctx.save();
+    gctx.translate(x + shake, 0);
+
+    var glow = gctx.createRadialGradient(0, rimY + 34, 6, 0, rimY + 34, 92);
+    glow.addColorStop(0, 'rgba(240,196,110,0.22)');
+    glow.addColorStop(1, 'rgba(240,196,110,0)');
+    gctx.fillStyle = glow;
+    gctx.beginPath(); gctx.arc(0, rimY + 34, 92, 0, Math.PI * 2); gctx.fill();
+
+    /* 고른 캐릭터가 보따리를 머리 위에 이고 있음 */
+    drawCatcherCharacter(base, rimY, col);
+    drawSack(rimY);
+
+    /* 보따리 입구를 잡은 벙어리장갑 */
+    gctx.fillStyle = col.trim;
+    gctx.beginPath(); gctx.arc(-42, rimY + 22, 7, 0, Math.PI * 2); gctx.fill();
+    gctx.beginPath(); gctx.arc(42, rimY + 22, 7, 0, Math.PI * 2); gctx.fill();
+
+    gctx.restore();
+  }
+  function drawGame(){
+    if(!GW || !GH) return;
+    gctx.clearRect(0, 0, GW, GH);
+    drawBackdrop();
+    var i;
+    for(i=0;i<items.length;i++){
+      var it = items[i];
+      if(it.kind === 'star') drawStarItem(it);
+      else if(it.kind === 'snowball') drawSnowball(it);
+      else drawGift(it);
+    }
+    for(i=0;i<parts.length;i++){
+      var p = parts[i];
+      var a = 1 - p.age / p.life;
+      if(a <= 0) continue;
+      gctx.globalAlpha = Math.max(0, a);
+      gctx.fillStyle = p.col;
+      if(p.star){
+        starPath(gctx, p.x, p.y, p.size * 1.8, p.size * 0.8, 5, p.age * 3);
+        gctx.fill();
+      } else {
+        gctx.beginPath(); gctx.arc(p.x, p.y, p.size * (0.5 + a * 0.6), 0, Math.PI * 2); gctx.fill();
+      }
+    }
+    gctx.globalAlpha = 1;
+    if(phase === 'running' || phase === 'celebrating' || phase === 'over') drawCatcher();
+    gctx.textAlign = 'center';
+    gctx.textBaseline = 'middle';
+    for(i=0;i<pops.length;i++){
+      var q = pops[i];
+      var qa = 1 - q.age / q.life;
+      gctx.globalAlpha = Math.max(0, qa);
+      gctx.fillStyle = q.bad ? '#8FD8FF' : (q.big ? '#FFE08A' : '#FFF1CC');
+      gctx.font = (q.big ? '700 28px ' : '700 21px ') + 'Hahmlet, "Malgun Gothic", serif';
+      gctx.fillText(q.text, q.x, q.y);
+    }
+    gctx.globalAlpha = 1;
+  }
+
+  /* ================= 게임 입력 ================= */
+  function canvasX(clientX){
+    var rect = gameCanvas.getBoundingClientRect();
+    return clientX - rect.left;
+  }
+  function pointerTo(clientX){
+    catcher.target = clamp(canvasX(clientX), 52, Math.max(52, GW - 52));
+  }
+  on(gameCanvas, 'touchstart', function(e){
+    if(phase !== 'running') return;
+    if(e.touches && e.touches.length) pointerTo(e.touches[0].clientX);
+    if(e.preventDefault) e.preventDefault();
+  });
+  on(gameCanvas, 'touchmove', function(e){
+    if(phase !== 'running') return;
+    if(e.touches && e.touches.length) pointerTo(e.touches[0].clientX);
+    if(e.preventDefault) e.preventDefault();
+  });
+  var mouseDown = false;
+  on(gameCanvas, 'mousedown', function(e){
+    if(phase !== 'running') return;
+    mouseDown = true;
+    pointerTo(e.clientX);
+    if(e.preventDefault) e.preventDefault();
+  });
+  on(window, 'mousemove', function(e){
+    if(!mouseDown || phase !== 'running') return;
+    pointerTo(e.clientX);
+  });
+  on(window, 'mouseup', function(){ mouseDown = false; });
+  on(window, 'keydown', function(e){
+    if(phase !== 'running') return;
+    var k = e.key || '';
+    if(k === 'ArrowLeft' || k === 'Left' || e.keyCode === 37){
+      keys.left = true;
+      if(e.preventDefault) e.preventDefault();
+    } else if(k === 'ArrowRight' || k === 'Right' || e.keyCode === 39){
+      keys.right = true;
+      if(e.preventDefault) e.preventDefault();
+    }
+  });
+  on(window, 'keyup', function(e){
+    var k = e.key || '';
+    if(k === 'ArrowLeft' || k === 'Left' || e.keyCode === 37) keys.left = false;
+    if(k === 'ArrowRight' || k === 'Right' || e.keyCode === 39) keys.right = false;
+  });
+  on(window, 'resize', function(){
+    if(phase === 'running' || phase === 'celebrating' || phase === 'over') resizeGame();
+    if(fxLoopOn) resizeFx();
+  });
+
+  /* ================= ③ 화면 그리기와 꾸미기 ================= */
+  /* ================= ③ 엽서 화면과 꾸미기 ================= */
+  function clearCardTimers(){
+    for(var i=0;i<cardTimers.length;i++){ clearTimeout(cardTimers[i]); }
+    cardTimers = [];
+  }
+  function setDisabled(el, v){
+    if(!el) return;
+    el.disabled = !!v;
+    if(v) el.setAttribute('disabled', 'disabled');
+    else el.removeAttribute('disabled');
+  }
+
+  function renderTitle(){
+    var cfg = getCfg();
+    $('goalHint').textContent = DURATION + '초 안에 선물 ' + cfg.goal + '개를 모으면 선물이 열려요';
+    $('hudScore').textContent = '0 / ' + cfg.goal;
+    var track = $('hudTrack');
+    if(track) track.setAttribute('aria-valuemax', String(cfg.goal));
+  }
+  function renderCharChoice(){
+    var g = $('charGirl'), b = $('charBoy');
+    if(g){
+      g.className = 'char-card' + (chosenChar === 'girl' ? ' is-on' : '');
+      g.setAttribute('aria-checked', chosenChar === 'girl' ? 'true' : 'false');
+    }
+    if(b){
+      b.className = 'char-card' + (chosenChar === 'boy' ? ' is-on' : '');
+      b.setAttribute('aria-checked', chosenChar === 'boy' ? 'true' : 'false');
+    }
+    setDisabled($('btnCharNext'), !chosenChar);
+  }
+  function renderMiniChar(){
+    var g = $('santaGirl'), b = $('santaBoy');
+    if(g) g.hidden = (charType !== 'girl');
+    if(b) b.hidden = (charType !== 'boy');
+  }
+  function renderAll(){
+    renderTitle();
+    renderCharChoice();
+    renderMiniChar();
+    updateMuteUI();
+  }
+
+  function showScreen(id){
+    var ids = ['scr-title', 'scr-santa', 'scr-game', 'scr-thanks', 'scr-gift', 'scr-card'];
+    for(var i=0;i<ids.length;i++){
+      var el = $(ids[i]);
+      if(!el) continue;
+      el.className = (ids[i] === id) ? 'screen is-on' : 'screen';
+    }
+  }
+
+  /* ---- Step 1: 캐릭터를 골라주세요 ---- */
+  function pickChar(which){
+    if(CHAR_ORDER.indexOf(which) < 0) return;
+    startBgm();
+    if(chosenChar === which) return;
+    chosenChar = which;
+    renderCharChoice();
+    sfxPick();
+  }
+  function confirmChar(){
+    if(!chosenChar) return;
+    startBgm();
+    charType = chosenChar;
+    lsSet(KEY.char, charType);
+    renderMiniChar();
+    phase = 'santa';
+    showScreen('scr-santa');
+  }
+
+  /* ---- Step 4: 산타의 감사 인사 ---- */
+  function goThanks(){
+    if(phase !== 'celebrating') return;
+    if(winTimer){ clearTimeout(winTimer); winTimer = null; }
+    phase = 'thanks';
+    $('winFlash').hidden = true;
+    stopLoop();
+    showScreen('scr-thanks');
+  }
+
+  /* ---- Step 5: 선물을 터치해주세요 ---- */
+  function goGift(){
+    if(phase !== 'thanks') return;
+    startBgm();
+    phase = 'gift';
+    var ask = $('giftAsk');
+    if(ask) ask.textContent = '선물을 터치해주세요.';
+    var hint = $('giftHint');
+    if(hint) hint.textContent = '콕 눌러서 열어 보세요';
+    stopGiftFx();
+    showScreen('scr-gift');
+  }
+  function openGift(){
+    if(phase !== 'gift') return;
+    /* 선물 상자를 여는 순간: bgm.m4a를 부드럽게 줄여 멈추고 summer.m4a로 넘어간다. */
+    switchToSummerMusic();
+    phase = 'giftOpen';
+    var scr = $('scr-gift');
+    if(scr) scr.className = 'screen is-on is-open';
+    sfxOpen();
+    startGiftFx();
+    var ask = $('giftAsk');
+    if(ask) ask.textContent = '짠! 선물이 열렸어요';
+    var hint = $('giftHint');
+    if(hint) hint.textContent = '편지가 열려요';
+    if(giftTimer) clearTimeout(giftTimer);
+    giftTimer = setTimeout(function(){
+      giftTimer = null;
+      if(phase === 'giftOpen') openCard();
+    }, 900);
+  }
+
+  /* ---- 엽서/편지에서 '다시 하기' -> Step 1부터 ---- */
+  function goStep1(){
+    /* 6단계의 summer.m4a를 멈추고 1~5단계의 bgm.m4a로 되돌린다. */
+    stopLetter();
+    musicMode = 'bgm';
+    pauseSummer();
+    if(summer){ try { summer.currentTime = 0; summer.volume = SUMMER_VOLUME; } catch(e){} }
+    if(bgm){ try { bgm.currentTime = 0; } catch(e){} }
+    startBgm();
+    stopLoop();
+    stopGiftFx();
+    if(winTimer){ clearTimeout(winTimer); winTimer = null; }
+    if(giftTimer){ clearTimeout(giftTimer); giftTimer = null; }
+    clearCardTimers();
+    $('overPanel').hidden = true;
+    $('winFlash').hidden = true;
+    phase = 'char';
+    renderCharChoice();
+    showScreen('scr-title');
+  }
+
+  /* ---- Step 5: 선물이 열릴 때 터지는 하트·별·반짝임 파티클 ---- */
+  var fxCanvas = $('fxCanvas');
+  var fxCtx = (fxCanvas && fxCanvas.getContext) ? fxCanvas.getContext('2d') : null;
+  var fxW = 0, fxH = 0, dprFx = 1;
+  var fxParts = [], fxLoopOn = false, fxRaf = 0, fxLast = 0, fxAge = 0;
+
+  function resizeFx(){
+    if(!fxCanvas || !fxCanvas.getBoundingClientRect) return;
+    var rect = fxCanvas.getBoundingClientRect();
+    fxW = Math.max(1, Math.round(rect.width));
+    fxH = Math.max(1, Math.round(rect.height));
+    dprFx = Math.min(window.devicePixelRatio || 1, 2);
+    fxCanvas.width = Math.round(fxW * dprFx);
+    fxCanvas.height = Math.round(fxH * dprFx);
+    if(fxCtx && fxCtx.setTransform) fxCtx.setTransform(dprFx, 0, 0, dprFx, 0, 0);
+  }
+  function drawHeartPath(c, x, y, s){
+    c.beginPath();
+    c.moveTo(x, y + s * 0.9);
+    c.bezierCurveTo(x - s * 1.5, y - s * 0.1, x - s * 0.9, y - s * 1.25, x, y - s * 0.35);
+    c.bezierCurveTo(x + s * 0.9, y - s * 1.25, x + s * 1.5, y - s * 0.1, x, y + s * 0.9);
+    c.closePath();
+  }
+  function startGiftFx(){
+    if(!fxCanvas || !fxCtx) return;
+    resizeFx();
+    fxParts = []; fxAge = 0;
+    var cols = ['#FF8FA3', '#FFD37A', '#FFF1CC', '#F26B7A', '#7BE0A8', '#F3D48A'];
+    var cx = fxW / 2, cy = fxH * 0.46;
+    for(var i=0;i<44;i++){
+      var a = Math.random() * 6.283;
+      var sp = 90 + Math.random() * 190;
+      var shape = 'dot';
+      if(i % 3 === 0) shape = 'heart';
+      else if(i % 3 === 1) shape = 'star';
+      fxParts.push({
+        x: cx, y: cy,
+        vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 70,
+        shape: shape,
+        size: 5 + Math.random() * 6,
+        col: cols[i % cols.length],
+        rot: Math.random() * 6.283, vr: (Math.random() - 0.5) * 5,
+        life: 0.85 + Math.random() * 0.6, age: 0
+      });
+    }
+    if(!fxLoopOn){
+      fxLoopOn = true; fxLast = 0;
+      fxRaf = requestAnimationFrame(fxTick);
+    }
+  }
+  function stopGiftFx(){
+    fxLoopOn = false;
+    if(fxRaf && window.cancelAnimationFrame){ try { window.cancelAnimationFrame(fxRaf); } catch(e){} }
+    fxRaf = 0;
+    fxParts = [];
+    if(fxCtx) fxCtx.clearRect(0, 0, fxW, fxH);
+  }
+  function fxTick(now){
+    if(!fxLoopOn) return;
+    if(!fxLast) fxLast = now;
+    var dt = Math.min(0.05, Math.max(0, (now - fxLast) / 1000));
+    fxLast = now;
+    fxAge += dt;
+    var arr = [], i;
+    if(fxCtx){
+      fxCtx.clearRect(0, 0, fxW, fxH);
+      for(i=0;i<fxParts.length;i++){
+        var p = fxParts[i];
+        p.age += dt;
+        if(p.age < p.life){
+          p.vy += 190 * dt;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vx *= Math.max(0, 1 - 0.8 * dt);
+          p.rot += p.vr * dt;
+          arr.push(p);
+          var al = Math.max(0, 1 - p.age / p.life);
+          fxCtx.save();
+          fxCtx.globalAlpha = al;
+          fxCtx.translate(p.x, p.y);
+          fxCtx.rotate(p.rot);
+          fxCtx.fillStyle = p.col;
+          if(p.shape === 'heart'){
+            drawHeartPath(fxCtx, 0, 0, p.size);
+            fxCtx.fill();
+          } else if(p.shape === 'star'){
+            starPath(fxCtx, 0, 0, p.size, p.size * 0.45, 5, 0);
+            fxCtx.fill();
+          } else {
+            fxCtx.beginPath();
+            fxCtx.arc(0, 0, p.size * 0.5, 0, 6.283);
+            fxCtx.fill();
+          }
+          fxCtx.restore();
+        }
+      }
+    }
+    fxParts = arr;
+    if(fxLoopOn && fxAge < 2.2 && (fxParts.length > 0 || fxAge < 0.6)){
+      fxRaf = requestAnimationFrame(fxTick);
+    } else {
+      fxLoopOn = false;
+      fxRaf = 0;
+    }
+  }
+
+  function openCard(){
+    stopLoop();
+    stopGiftFx();
+    phase = 'card';
+    if(winTimer){ clearTimeout(winTimer); winTimer = null; }
+    if(giftTimer){ clearTimeout(giftTimer); giftTimer = null; }
+    clearCardTimers();
+    $('overPanel').hidden = true;
+    $('winFlash').hidden = true;
+    showScreen('scr-card');
+    var scr = $('scr-card');
+    var sc = $('cardScroll');
+    if(sc) sc.scrollTop = 0;
+    /* 하단 버튼은 편지가 펼쳐질 무렵 부드럽게 나타난다 */
+    scr.className = 'screen is-on';
+    cardTimers.push(setTimeout(function(){
+      scr.className = 'screen is-on phase-reveal';
+    }, 2400));
+    /* 봉투 열기 → 편지 꺼내기 → 펼치기 → 한 줄씩 쓰는 손글씨를 처음부터 재생 */
+    startLetter();
+  }
+
+  /* 꾸미기 패널 */
+  var draft = { theme: DEFAULTS.theme, goal: DEFAULTS.goal };
+  var sheetOpen = false, sheetHideTimer = null;
+
+  function syncSheetUI(){
+    var tids = { classic:'optThemeClassic', forest:'optThemeForest', snow:'optThemeSnow' };
+    for(var k in tids){
+      if(!Object.prototype.hasOwnProperty.call(tids, k)) continue;
+      var el = $(tids[k]);
+      if(!el) continue;
+      var on = (draft.theme === k);
+      el.className = 'theme-opt' + (on ? ' is-on' : '');
+      el.setAttribute('aria-checked', on ? 'true' : 'false');
+    }
+    var gids = { '15':'optGoal15', '20':'optGoal20', '30':'optGoal30' };
+    for(var g in gids){
+      if(!Object.prototype.hasOwnProperty.call(gids, g)) continue;
+      var ge = $(gids[g]);
+      if(!ge) continue;
+      var gon = (draft.goal === parseInt(g, 10));
+      ge.className = 'seg-opt' + (gon ? ' is-on' : '');
+      ge.setAttribute('aria-checked', gon ? 'true' : 'false');
+    }
+  }
+  function openSheet(){
+    startBgm();
+    var cfg = getCfg();
+    $('inpTo').value = cfg.to;
+    $('inpFrom').value = cfg.from;
+    $('inpMsg').value = cfg.msg;
+    draft.theme = cfg.theme;
+    draft.goal = cfg.goal;
+    syncSheetUI();
+    var sb = $('shareBox');
+    if(sb){ sb.hidden = true; sb.value = ''; }
+    var shHint = $('shareHint');
+    if(shHint) shHint.hidden = true;
+    var sh = $('sheet');
+    if(sheetHideTimer){ clearTimeout(sheetHideTimer); sheetHideTimer = null; }
+    sh.hidden = false;
+    var _reflow = sh.offsetWidth;
+    sh.className = 'sheet is-on';
+    sheetOpen = true;
+  }
+  function hideSheet(){
+    sheetOpen = false;
+    var sh = $('sheet');
+    sh.className = 'sheet';
+    if(sheetHideTimer) clearTimeout(sheetHideTimer);
+    sheetHideTimer = setTimeout(function(){
+      sh.hidden = true;
+      sheetHideTimer = null;
+    }, 280);
+  }
+  function closeSheet(){
+    if(!sheetOpen) return;
+    hideSheet();
+  }
+  function bindOption(id, kind, value){
+    on($(id), 'click', function(){
+      if(kind === 'theme') draft.theme = value;
+      else draft.goal = value;
+      syncSheetUI();
+    });
+  }
+  bindOption('optThemeClassic', 'theme', 'classic');
+  bindOption('optThemeForest', 'theme', 'forest');
+  bindOption('optThemeSnow', 'theme', 'snow');
+  bindOption('optGoal15', 'goal', 15);
+  bindOption('optGoal20', 'goal', 20);
+  bindOption('optGoal30', 'goal', 30);
+
+  function saveSettings(){
+    startBgm();
+    var to = trimVal($('inpTo').value).slice(0, 24);
+    var from = trimVal($('inpFrom').value).slice(0, 24);
+    var rawMsg = String($('inpMsg').value || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+    var msg = rawMsg.slice(0, 180);
+    if(!to) to = DEFAULTS.to;
+    if(!from) from = DEFAULTS.from;
+    if(!trimVal(msg)) msg = DEFAULTS.msg;
+    var theme = THEME_ORDER.indexOf(draft.theme) >= 0 ? draft.theme : DEFAULTS.theme;
+    var goalV = GOALS.indexOf(draft.goal) >= 0 ? draft.goal : DEFAULTS.goal;
+    lsSet(KEY.to, to);
+    lsSet(KEY.from, from);
+    lsSet(KEY.msg, msg);
+    lsSet(KEY.theme, theme);
+    lsSet(KEY.goal, String(goalV));
+    /* 직접 저장한 내용이 이기도록 주소 파라미터 비우기 */
+    urlCfg = {};
+    hideSheet();
+    renderAll();
+    showToast('엽서 내용을 저장했어요');
+  }
+
+  /* 공유용 링크: 지금 주소에 우리 내용을 쿼리로 붙인다. 다른 파라미터(id 등)는 그대로 둔다. */
+  function buildShareUrl(){
+    var cfg = getCfg();
+    var href = '';
+    try { href = String(window.location.href || ''); } catch(e){ href = ''; }
+    var hashIdx = href.indexOf('#');
+    if(hashIdx >= 0) href = href.slice(0, hashIdx);
+    var qIdx = href.indexOf('?');
+    var base = qIdx >= 0 ? href.slice(0, qIdx) : href;
+    var keep = [];
+    if(qIdx >= 0){
+      var pairs = href.slice(qIdx + 1).split('&');
+      for(var i=0;i<pairs.length;i++){
+        if(!pairs[i]) continue;
+        var eq = pairs[i].indexOf('=');
+        var k = eq >= 0 ? pairs[i].slice(0, eq) : pairs[i];
+        try { k = decodeURIComponent(k.replace(/\+/g, ' ')); } catch(e){}
+        if(k === 'to' || k === 'from' || k === 'msg' || k === 'theme' || k === 'goal' || k === 'char') continue;
+        keep.push(pairs[i]);
+      }
+    }
+    keep.push('to=' + encodeURIComponent(cfg.to));
+    keep.push('from=' + encodeURIComponent(cfg.from));
+    keep.push('msg=' + encodeURIComponent(cfg.msg));
+    keep.push('theme=' + encodeURIComponent(cfg.theme));
+    keep.push('goal=' + encodeURIComponent(String(cfg.goal)));
+    keep.push('char=' + encodeURIComponent(CHAR_ORDER.indexOf(charType) >= 0 ? charType : cfg.char));
+    return base + '?' + keep.join('&');
+  }
+  function copyText(text){
+    /* 이 화면의 웹뷰에서는 자동 복사 API를 쓸 수 없어서, 링크를 글자 상자에 보여 주고 길게 눌러 복사하게 한다. */
+    var sb = $('shareBox');
+    var shHint = $('shareHint');
+    if(!sb){ showToast('공유용 링크를 만들지 못했어요'); return; }
+    sb.value = text;
+    sb.hidden = false;
+    if(shHint) shHint.hidden = false;
+    var ok = false;
+    try {
+      if(sb.focus) sb.focus();
+      if(sb.select) sb.select();
+      ok = !!(document.execCommand && document.execCommand('copy'));
+    } catch(e){ ok = false; }
+    showToast(ok ? '공유용 링크를 복사했어요' : '링크를 길게 눌러 복사해 주세요');
+  }
+
+  /* 토스트 */
+  var toastTimer = null;
+  function showToast(text){
+    var t = $('toast');
+    if(!t) return;
+    t.textContent = text;
+    t.className = 'toast is-on';
+    if(toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){
+      t.className = 'toast';
+      toastTimer = null;
+    }, 2300);
+  }
+
+  /* ================= 6단계 손글씨 편지: Canvas 실시간 필기 애니메이션 ================= */
+  /* letter-bg.jpg(크림 편지지·금빛 테두리) + letter-ink.png(투명 잉크) + LETTER_DATA(줄별 시각·전방 좌표)로
+     비디오 없이 한 줄씩 써지는 손글씨와 금빛 펜촉을 그린다. */
+  var LETTER_DATA = {"W":1080,"H":1920,"total":19.193,"end_write":15.843,"lead":0.6,"feather":16.0,"ink":[34,29,26],"lines":[{"k":0,"cx0":333,"cy0":246,"w":153,"h":89,"xmin":336,"xmax":482,"t0":0.6,"t1":1.1,"fx":[333.0,343.0,347.8,352.1,356.4,360.8,365.1,369.1,372.8,376.5,380.3,383.7,386.4,388.8,391.3,394.5,399.3,403.3,405.9,408.2,410.7,415.2,425.7,430.5,434.2,437.7,441.0,444.0,446.6,449.0,451.3,453.6,455.8,458.0,460.1,462.3,464.6,467.6,472.4,481.6,499.0],"ny":[290.5,281.2,286.7,286.7,285.9,284.3,283.1,282.1,281.8,280.5,278.0,277.8,277.7,277.6,277.7,277.7,277.9,278.7,280.1,280.4,280.7,280.9,283.7,283.3,283.3,282.3,284.5,287.9,290.4,291.3,291.8,292.0,292.1,292.0,291.7,291.1,290.6,291.7,293.3,291.5,315.1]},{"k":1,"cx0":227,"cy0":367,"w":559,"h":105,"xmin":230,"xmax":782,"t0":1.2,"t1":2.286,"fx":[227.0,253.5,268.3,279.2,286.4,309.0,317.7,324.1,332.4,340.1,347.9,372.2,381.3,389.1,398.7,409.8,420.2,438.6,450.8,462.7,514.1,535.7,553.0,564.8,573.5,584.2,591.8,606.3,640.1,649.3,658.3,665.0,674.9,696.3,708.3,714.7,722.2,729.8,739.7,759.0,799.0],"ny":[419.5,420.2,413.4,407.8,408.7,410.3,409.4,411.5,414.1,414.7,416.3,409.9,412.2,413.0,413.5,414.6,415.5,414.4,413.5,416.3,401.2,403.0,406.4,413.3,419.1,421.3,420.5,422.0,407.7,414.0,415.5,416.8,417.8,422.4,428.6,421.6,419.4,419.0,417.4,423.9,448.9]},{"k":2,"cx0":263,"cy0":499,"w":529,"h":82,"xmin":266,"xmax":788,"t0":2.386,"t1":3.414,"fx":[263.0,274.7,284.0,293.1,305.6,314.5,322.0,328.8,343.1,351.6,362.9,371.5,378.9,395.8,406.5,414.6,421.2,436.7,444.9,451.9,463.6,473.8,481.1,498.5,507.1,516.4,527.1,555.8,564.8,576.0,585.4,600.6,607.1,618.2,635.9,646.9,657.0,668.7,693.4,741.2,805.0],"ny":[540.0,537.9,537.6,536.2,534.4,534.7,536.7,540.8,542.0,541.4,536.8,536.4,539.1,542.0,539.2,536.0,534.5,537.8,537.7,537.7,535.3,535.1,537.8,543.3,545.3,540.0,537.7,553.7,544.2,541.6,540.7,540.2,540.8,541.0,544.1,543.9,539.4,537.8,555.6,540.0,562.0]},{"k":3,"cx0":115,"cy0":610,"w":908,"h":98,"xmin":118,"xmax":1019,"t0":3.514,"t1":5.287,"fx":[115.0,142.2,170.8,185.1,198.9,231.9,254.8,268.3,291.1,315.3,334.1,346.9,374.9,432.4,444.5,454.4,478.1,490.8,515.4,531.6,544.8,579.6,609.3,628.1,647.8,672.7,685.8,709.0,725.3,739.4,792.5,813.0,838.0,869.1,884.0,927.0,946.6,964.6,984.9,999.0,1036.0],"ny":[659.0,654.5,646.0,652.1,650.7,660.5,658.7,654.3,650.9,652.2,642.0,647.3,652.0,659.4,651.3,655.4,654.7,654.1,655.3,659.0,654.3,668.7,654.7,656.5,654.6,652.5,653.9,647.2,656.2,655.8,662.9,653.4,664.7,648.7,650.1,639.0,650.6,659.3,657.0,656.9,676.8]},{"k":4,"cx0":153,"cy0":727,"w":600,"h":94,"xmin":156,"xmax":750,"t0":5.387,"t1":6.556,"fx":[153.0,178.9,191.4,202.4,209.8,219.0,247.5,258.2,267.3,277.7,299.7,312.8,328.6,373.8,386.2,395.6,405.5,416.1,431.7,441.3,451.7,462.4,483.4,495.8,504.0,511.9,537.7,563.6,573.7,585.7,594.4,606.4,625.3,644.8,661.3,676.1,692.9,706.1,729.1,745.9,767.0],"ny":[774.0,762.0,764.3,777.4,778.5,781.7,763.5,762.0,764.8,765.9,768.8,772.0,770.3,768.4,763.7,766.2,770.6,773.0,770.7,765.3,768.9,770.3,768.1,765.1,767.7,768.3,770.1,761.2,769.8,772.5,775.2,776.9,778.4,778.4,777.3,773.8,773.3,776.5,773.6,771.9,774.2]},{"k":5,"cx0":142,"cy0":861,"w":517,"h":88,"xmin":145,"xmax":655,"t0":6.656,"t1":7.66,"fx":[142.0,163.4,171.5,180.3,189.4,199.9,219.2,229.2,240.0,247.5,253.3,270.6,283.2,290.7,298.0,305.6,312.1,319.4,340.1,352.6,369.9,378.5,396.1,405.0,416.5,430.7,444.8,466.4,479.6,492.8,503.7,531.4,546.6,558.4,574.6,589.0,605.2,621.9,641.1,652.5,672.0],"ny":[905.0,893.6,900.2,901.8,901.9,905.3,902.6,899.7,896.0,901.8,900.2,901.5,891.6,889.8,888.9,894.1,896.4,899.2,898.8,896.7,897.8,901.5,901.9,902.9,902.2,902.8,900.2,901.6,900.9,899.6,904.3,904.8,903.4,904.9,903.8,900.3,899.6,896.6,892.4,891.5,890.7]},{"k":6,"cx0":110,"cy0":944,"w":810,"h":106,"xmin":113,"xmax":916,"t0":7.76,"t1":9.341,"fx":[110.0,136.9,152.4,164.4,181.3,193.1,208.0,223.4,233.2,261.7,291.0,304.8,320.9,342.4,378.4,395.4,404.5,413.0,420.9,429.6,442.2,453.7,463.0,472.5,488.9,525.3,538.0,560.6,575.8,588.8,623.8,639.5,654.1,666.8,696.2,723.1,745.9,758.0,791.0,843.4,933.0],"ny":[997.0,1005.3,1008.3,1008.8,1002.2,995.2,997.8,1002.4,1003.9,1006.8,1001.8,1000.6,1003.3,999.5,1010.2,1011.2,1010.3,1008.8,1006.7,1006.5,1005.8,1005.2,1001.0,1000.5,999.4,996.5,1004.4,1005.3,998.6,1001.0,996.4,998.2,1002.8,1006.0,992.3,987.3,980.8,979.2,973.0,995.5,974.7]},{"k":7,"cx0":138,"cy0":1071,"w":566,"h":84,"xmin":141,"xmax":700,"t0":9.441,"t1":10.541,"fx":[138.0,166.5,178.0,184.7,190.7,197.7,210.3,226.8,241.8,255.2,267.0,274.7,282.0,311.6,326.0,338.4,354.3,365.1,378.2,391.1,401.5,410.3,426.9,438.0,446.6,463.4,473.8,487.7,499.1,516.2,528.2,551.9,570.8,584.4,598.7,609.2,626.1,636.0,651.7,675.0,717.0],"ny":[1113.0,1111.1,1110.1,1113.1,1113.9,1114.4,1114.9,1113.2,1115.7,1116.7,1114.2,1114.7,1113.7,1115.7,1116.6,1115.9,1114.2,1112.0,1113.1,1112.3,1111.0,1111.9,1113.9,1111.7,1110.6,1112.2,1112.9,1111.0,1112.1,1115.7,1112.5,1117.8,1113.5,1109.9,1108.2,1108.2,1111.6,1107.1,1104.5,1112.9,1122.0]},{"k":8,"cx0":57,"cy0":1153,"w":780,"h":137,"xmin":60,"xmax":833,"t0":10.641,"t1":12.163,"fx":[57.0,89.4,102.7,113.5,141.7,155.6,165.5,177.4,197.5,213.2,238.0,259.1,301.6,314.4,321.5,328.9,338.6,356.4,366.6,375.2,385.9,407.3,421.9,437.2,492.7,518.2,534.4,545.7,584.9,602.1,613.6,634.1,647.4,656.9,669.9,697.5,728.2,757.7,781.8,806.0,850.0],"ny":[1221.5,1236.4,1239.2,1241.6,1235.6,1240.7,1241.9,1240.5,1238.5,1240.1,1239.6,1237.9,1206.7,1200.1,1205.5,1210.0,1214.1,1219.3,1208.9,1209.1,1213.6,1216.0,1209.1,1213.6,1207.2,1220.0,1234.4,1235.8,1222.9,1227.3,1230.9,1236.6,1234.2,1233.4,1231.3,1248.1,1239.3,1226.3,1224.6,1220.7,1213.9]},{"k":9,"cx0":121,"cy0":1292,"w":668,"h":105,"xmin":124,"xmax":785,"t0":12.263,"t1":13.564,"fx":[121.0,136.5,147.0,162.5,172.5,187.2,205.7,216.4,229.9,240.7,247.1,252.9,259.5,274.6,312.0,329.9,344.0,352.0,366.4,375.0,383.6,394.5,404.4,428.9,439.6,450.3,459.2,467.4,476.4,487.2,508.9,529.3,550.6,567.6,582.1,592.6,607.2,640.0,686.4,722.8,802.0],"ny":[1344.5,1355.0,1356.7,1358.8,1357.5,1356.2,1343.7,1348.7,1352.4,1346.5,1343.8,1341.7,1344.0,1352.9,1331.1,1337.2,1337.8,1342.8,1341.0,1337.0,1327.3,1328.7,1331.4,1330.6,1325.2,1324.2,1331.4,1331.9,1335.9,1338.5,1333.6,1328.3,1327.5,1320.3,1318.7,1320.9,1320.6,1314.5,1320.2,1321.5,1310.4]},{"k":10,"cx0":317,"cy0":1433,"w":206,"h":79,"xmin":319,"xmax":520,"t0":14.114,"t1":14.614,"fx":[316.0,326.9,331.8,335.9,339.8,343.3,346.5,349.4,352.2,354.8,357.3,359.8,362.5,365.8,370.5,376.5,381.5,386.0,391.8,398.3,405.3,410.2,415.5,423.7,428.8,433.3,438.5,443.6,449.8,456.5,461.0,466.7,475.8,482.5,488.8,494.3,499.8,508.6,515.0,523.0,537.0],"ny":[1472.5,1451.8,1458.5,1459.1,1460.2,1460.6,1461.6,1463.0,1465.1,1466.5,1467.5,1468.9,1469.9,1471.7,1473.1,1475.4,1475.7,1474.2,1474.4,1471.4,1469.1,1468.3,1468.1,1466.3,1464.4,1464.5,1465.1,1463.4,1463.1,1462.6,1463.3,1462.8,1461.8,1461.3,1461.1,1456.4,1456.1,1454.7,1454.0,1454.7,1454.2]},{"k":11,"cx0":461,"cy0":1464,"w":247,"h":99,"xmin":464,"xmax":705,"t0":14.714,"t1":15.214,"fx":[461.0,474.1,480.4,484.7,488.6,492.1,495.4,499.0,503.0,506.7,509.5,512.0,514.5,517.5,521.5,527.2,533.5,538.1,542.8,548.5,553.2,558.0,566.3,572.3,577.1,587.2,598.3,605.6,613.1,618.0,623.8,639.8,650.2,656.8,662.5,670.4,676.0,680.6,688.2,700.1,722.0],"ny":[1513.5,1507.4,1512.3,1516.3,1516.8,1517.3,1517.6,1518.0,1519.0,1520.6,1521.3,1522.6,1524.0,1525.3,1526.8,1528.7,1530.3,1527.6,1527.5,1523.8,1519.9,1517.9,1516.4,1513.7,1513.7,1511.2,1507.5,1507.4,1503.0,1502.0,1502.9,1499.3,1491.5,1487.9,1487.6,1487.0,1486.3,1487.1,1484.6,1481.9,1473.3]},{"k":12,"cx0":485,"cy0":1553,"w":275,"h":121,"xmin":487,"xmax":756,"t0":15.314,"t1":15.843,"fx":[484.0,495.6,502.1,508.2,513.6,518.9,527.1,533.2,536.2,538.8,541.5,544.8,549.5,555.6,571.3,587.9,592.6,596.1,601.0,609.2,615.4,620.5,625.5,633.1,648.0,663.9,669.0,672.5,677.1,687.7,692.8,696.1,699.0,701.9,705.2,709.5,716.3,728.1,741.3,751.0,773.0],"ny":[1613.5,1648.2,1650.3,1651.3,1651.9,1652.1,1653.4,1652.9,1650.0,1646.6,1645.3,1644.5,1644.5,1644.8,1647.9,1642.5,1630.1,1631.3,1631.6,1627.3,1626.2,1625.4,1623.4,1619.4,1620.0,1617.6,1607.7,1601.1,1598.6,1598.6,1596.3,1594.3,1591.0,1588.0,1588.2,1589.1,1587.8,1584.1,1574.1,1582.3,1594.9]}],"decor":[{"cx":138,"cy":118,"a":0.5,"ph":5.656,"pe":4.407,"c":[255,250,236]},{"cx":232,"cy":196,"a":0.7,"ph":3.078,"pe":4.008,"c":[255,250,236]},{"cx":312,"cy":96,"a":0.85,"ph":0.454,"pe":3.854,"c":[250,232,193]},{"cx":398,"cy":150,"a":0.46,"ph":3.731,"pe":2.778,"c":[255,250,236]},{"cx":498,"cy":82,"a":0.66,"ph":6.011,"pe":2.83,"c":[255,250,236]},{"cx":590,"cy":132,"a":0.85,"ph":4.062,"pe":4.202,"c":[250,232,193]},{"cx":672,"cy":202,"a":0.44,"ph":4.568,"pe":4.438,"c":[250,232,193]},{"cx":760,"cy":86,"a":0.6,"ph":0.265,"pe":3.402,"c":[250,232,193]},{"cx":842,"cy":158,"a":0.64,"ph":2.969,"pe":4.09,"c":[250,232,193]},{"cx":912,"cy":100,"a":0.85,"ph":4.586,"pe":4.256,"c":[255,250,236]},{"cx":104,"cy":208,"a":0.52,"ph":1.75,"pe":3.755,"c":[255,244,222]},{"cx":984,"cy":214,"a":0.42,"ph":4.073,"pe":3.321,"c":[250,232,193]},{"cx":552,"cy":186,"a":0.62,"ph":4.984,"pe":4.36,"c":[250,232,193]},{"cx":350,"cy":220,"a":0.48,"ph":3.506,"pe":4.081,"c":[255,250,236]},{"cx":930,"cy":232,"a":0.6,"ph":1.312,"pe":3.405,"c":[255,250,236]},{"cx":130,"cy":1768,"a":0.66,"ph":1.378,"pe":3.355,"c":[255,250,236]},{"cx":206,"cy":1846,"a":0.46,"ph":2.703,"pe":3.856,"c":[255,250,236]},{"cx":300,"cy":1722,"a":0.85,"ph":2.658,"pe":4.774,"c":[250,232,193]},{"cx":398,"cy":1800,"a":0.6,"ph":1.416,"pe":3.638,"c":[250,232,193]},{"cx":502,"cy":1852,"a":0.44,"ph":4.542,"pe":2.848,"c":[250,232,193]},{"cx":596,"cy":1758,"a":0.85,"ph":0.913,"pe":2.809,"c":[250,232,193]},{"cx":686,"cy":1838,"a":0.64,"ph":2.294,"pe":3.399,"c":[255,250,236]},{"cx":786,"cy":1732,"a":0.46,"ph":5.6,"pe":4.151,"c":[250,232,193]},{"cx":872,"cy":1812,"a":0.6,"ph":1.497,"pe":3.959,"c":[255,244,222]},{"cx":946,"cy":1734,"a":0.85,"ph":0.541,"pe":3.646,"c":[255,250,236]},{"cx":962,"cy":1856,"a":0.44,"ph":0.116,"pe":4.143,"c":[255,244,222]},{"cx":560,"cy":1706,"a":0.46,"ph":4.178,"pe":4.139,"c":[250,232,193]},{"cx":742,"cy":1790,"a":0.6,"ph":4.968,"pe":4.076,"c":[250,232,193]},{"cx":455,"cy":1726,"a":0.6,"ph":0.929,"pe":2.552,"c":[250,232,193]},{"cx":840,"cy":1700,"a":0.46,"ph":1.757,"pe":4.251,"c":[250,232,193]},{"cx":43,"cy":520,"a":0.65,"ph":0.278,"pe":3.96,"c":[255,244,222]},{"cx":43,"cy":902,"a":0.55,"ph":1.085,"pe":3.028,"c":[255,250,236]},{"cx":43,"cy":1318,"a":0.65,"ph":0.947,"pe":4.027,"c":[255,244,222]},{"cx":43,"cy":1600,"a":0.5,"ph":5.922,"pe":3.915,"c":[250,232,193]},{"cx":1037,"cy":476,"a":0.55,"ph":0.345,"pe":3.14,"c":[255,244,222]},{"cx":1037,"cy":858,"a":0.65,"ph":5.129,"pe":4.134,"c":[250,232,193]},{"cx":1037,"cy":1300,"a":0.65,"ph":0.335,"pe":4.265,"c":[255,250,236]},{"cx":1037,"cy":1486,"a":0.5,"ph":1.549,"pe":2.619,"c":[255,250,236]}]};
+  var LETTER_W = 1080, LETTER_H = 1920;
+  var LETTER_LINES = LETTER_DATA.lines;
+  var LETTER_TOTAL = LETTER_DATA.total;
+  var LETTER_FEATHER = LETTER_DATA.feather;
+  var letterCanvas = $('letterCanvas');
+  var lctx = (letterCanvas && letterCanvas.getContext) ? letterCanvas.getContext('2d') : null;
+  var letterBase = null, lbctx = null;
+  var letterImgBg = null, letterImgInk = null;
+  var letterImgOk = { bg: false, ink: false };
+  var letterImgsTried = false;
+  var letterRunning = false, letterRaf = 0, letterLastTs = 0, letterT = 0;
+  var letterDoneCount = 0, letterReplays = 0;
+  var letterNibX = 0, letterNibY = 0, letterNibOn = false;
+
+  function loadLetterImages(){
+    if(letterImgsTried) return;
+    letterImgsTried = true;
+    var IC = window.Image || null;
+    if(!IC) return;
+    try {
+      letterImgBg = new IC();
+      letterImgBg.onload = function(){
+        letterImgOk.bg = true;
+        if(letterBase) rebuildLetterBase();
+        if(letterRunning) drawLetterFrame(letterT);
+      };
+      letterImgBg.src = 'letter-bg.jpg';
+      letterImgInk = new IC();
+      letterImgInk.onload = function(){
+        letterImgOk.ink = true;
+        if(letterBase) rebuildLetterBase();
+        if(letterRunning) drawLetterFrame(letterT);
+      };
+      letterImgInk.src = 'letter-ink.png';
+    } catch(e){}
+  }
+
+  function resizeLetterCanvas(){
+    if(!letterCanvas || !letterCanvas.getBoundingClientRect || !lctx) return;
+    var rect = letterCanvas.getBoundingClientRect();
+    var cssW = Math.round(rect.width || 0);
+    if(cssW < 1) return;
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var bw = Math.max(1, Math.round(cssW * dpr));
+    var bh = Math.max(1, Math.round(cssW * (LETTER_H / LETTER_W) * dpr));
+    /* 구형 웹뷰에서도 비율이 유지되도록 표시 높이를 직접 맞춘다. */
+    try { letterCanvas.style.height = Math.round(cssW * LETTER_H / LETTER_W) + 'px'; } catch(e){}
+    if(letterCanvas.width !== bw || letterCanvas.height !== bh){
+      letterCanvas.width = bw;
+      letterCanvas.height = bh;
+    }
+    if(!letterBase){
+      try { letterBase = document.createElement('canvas'); } catch(e){ letterBase = null; }
+      lbctx = (letterBase && letterBase.getContext) ? letterBase.getContext('2d') : null;
+    }
+    if(letterBase && (letterBase.width !== bw || letterBase.height !== bh)){
+      letterBase.width = bw;
+      letterBase.height = bh;
+    }
+    rebuildLetterBase();
+  }
+
+  function rebuildLetterBase(){
+    if(!lbctx || !letterBase) return;
+    var kb = letterBase.width / LETTER_W;
+    lbctx.setTransform(kb, 0, 0, kb, 0, 0);
+    lbctx.globalAlpha = 1;
+    if(letterImgOk.bg && letterImgBg){
+      lbctx.drawImage(letterImgBg, 0, 0, LETTER_W, LETTER_H);
+    } else {
+      lbctx.fillStyle = '#FBF6EC';
+      lbctx.fillRect(0, 0, LETTER_W, LETTER_H);
+    }
+    if(letterImgOk.ink && letterImgInk){
+      for(var i=0; i<letterDoneCount && i<LETTER_LINES.length; i++){
+        var L = LETTER_LINES[i];
+        lbctx.drawImage(letterImgInk, L.cx0, L.cy0, L.w, L.h, L.cx0, L.cy0, L.w, L.h);
+      }
+    }
+  }
+
+  /* 진행도 p(0~1)에 따른 배열 샘플 보간 */
+  function letterSample(arr, p){
+    var n = arr.length - 1;
+    if(n < 1) return arr[0];
+    var x = p * n;
+    var i = Math.floor(x);
+    if(i >= n) return arr[n];
+    if(i < 0) return arr[0];
+    return arr[i] + (arr[i + 1] - arr[i]) * (x - i);
+  }
+
+  function drawLetterInkSlice(L, x0, x1, alpha){
+    if(!lctx || !letterImgOk.ink || !letterImgInk) return;
+    var sx0 = Math.max(L.cx0, x0);
+    var sx1 = Math.min(L.cx0 + L.w, x1);
+    if(sx1 <= sx0) return;
+    lctx.globalAlpha = alpha;
+    lctx.drawImage(letterImgInk, sx0, L.cy0, sx1 - sx0, L.h, sx0, L.cy0, sx1 - sx0, L.h);
+  }
+
+  /* 현재 줄을 왼쪽부터 fx까지: 통과한 부분은 진하게, 끝 16px은 부드럽게 페더링 */
+  function drawLetterLine(L, fx){
+    var F = LETTER_FEATHER;
+    var x1 = Math.min(fx, L.cx0 + L.w);
+    var full = x1 - F;
+    if(full > L.cx0) drawLetterInkSlice(L, L.cx0, full, 1);
+    var strips = 4, s;
+    for(s=0; s<strips; s++){
+      var a = full + F * (s / strips);
+      var b = full + F * ((s + 1) / strips);
+      if(b <= L.cx0 || a >= x1) continue;
+      var m = (s + 0.5) / strips;
+      var al = (m * m * (3 - 2 * m)) * 0.92 + 0.04;
+      drawLetterInkSlice(L, a, Math.min(b, x1), al);
+    }
+    lctx.globalAlpha = 1;
+  }
+
+  function letterSparkle(cx, cy, r, k){
+    if(!lctx) return;
+    lctx.beginPath();
+    lctx.moveTo(cx, cy - r);
+    lctx.quadraticCurveTo(cx + r * k * 0.2, cy - r * k * 0.2, cx + r, cy);
+    lctx.quadraticCurveTo(cx + r * k * 0.2, cy + r * k * 0.2, cx, cy + r);
+    lctx.quadraticCurveTo(cx - r * k * 0.2, cy + r * k * 0.2, cx - r, cy);
+    lctx.quadraticCurveTo(cx - r * k * 0.2, cy - r * k * 0.2, cx, cy - r);
+    lctx.closePath();
+    lctx.fill();
+  }
+
+  /* 금빛 펜촉 포인트: 따뜻한 후광 + 네 갈래 반짝임 + 밝은 중심 */
+  function drawLetterNib(L, p, fx, t){
+    if(!lctx) return;
+    var ny = letterSample(L.ny, p);
+    var nx = Math.min(fx + 1.5, L.cx0 + L.w + 6);
+    var env = Math.min(1, (t - L.t0) / 0.09) * Math.min(1, (L.t1 - t) / 0.10);
+    if(env <= 0){ letterNibOn = false; return; }
+    var flick = 0.86 + 0.14 * Math.sin(2 * Math.PI * t * 3.3);
+    var a = env * flick;
+    letterNibX = nx; letterNibY = ny; letterNibOn = true;
+    var g = lctx.createRadialGradient(nx, ny, 0, nx, ny, 46);
+    g.addColorStop(0, 'rgba(250, 202, 108, ' + (0.50 * a).toFixed(3) + ')');
+    g.addColorStop(0.45, 'rgba(252, 208, 120, ' + (0.20 * a).toFixed(3) + ')');
+    g.addColorStop(1, 'rgba(252, 208, 120, 0)');
+    lctx.globalAlpha = 1;
+    lctx.fillStyle = g;
+    lctx.beginPath(); lctx.arc(nx, ny, 46, 0, 6.2832); lctx.fill();
+    lctx.globalAlpha = Math.min(1, a);
+    lctx.fillStyle = '#FCD06E';
+    letterSparkle(nx, ny, 19, 0.16);
+    var g2 = lctx.createRadialGradient(nx, ny, 0, nx, ny, 7);
+    g2.addColorStop(0, 'rgba(255, 246, 214, 1)');
+    g2.addColorStop(0.5, 'rgba(244, 186, 92, 0.95)');
+    g2.addColorStop(1, 'rgba(240, 170, 70, 0)');
+    lctx.fillStyle = g2;
+    lctx.beginPath(); lctx.arc(nx, ny, 7, 0, 6.2832); lctx.fill();
+    lctx.globalAlpha = 1;
+  }
+
+  /* 편지지 가장자리 반짝임 (은은한 트윙클) */
+  function drawLetterTwinkle(t){
+    if(!lctx) return;
+    var decor = LETTER_DATA.decor;
+    var fade = Math.min(1, (t + 0.05) / 0.40);
+    if(fade <= 0) return;
+    var hold = 1 + 0.22 * Math.min(1, Math.max(0, (t - LETTER_DATA.end_write) / 0.9));
+    for(var i=0; i<decor.length; i++){
+      var d = decor[i];
+      var s = 0.58 + 0.42 * Math.sin(2 * Math.PI * t / d.pe + d.ph);
+      var a = d.a * s * fade * hold * 0.5;
+      if(a <= 0.02) continue;
+      lctx.fillStyle = 'rgba(' + d.c[0] + ',' + d.c[1] + ',' + d.c[2] + ',' + a.toFixed(3) + ')';
+      letterSparkle(d.cx, d.cy, 10, 0.20);
+      lctx.beginPath(); lctx.arc(d.cx, d.cy, 2.2, 0, 6.2832); lctx.fill();
+    }
+  }
+
+  /* ================= 6단계 오프닝: 봉투 열기 → 편지 꺼내기 → 펼치기 ================= */
+  /* 단독 영상(downloads/grandparents-letter-ro-yoon-bgm.mp4) 맨 앞 오프닝과 같은 구성·타이밍을
+     Canvas 실시간 애니메이션으로 그린다. 3.2초가 끝나면 곧바로 13줄 손글씨가 이어진다. */
+  var OPEN_T = 3.20;
+  var OP_SEAL0 = 0.75, OP_SEAL1 = 1.03;      /* 밀랍 씰이 풀리며 톡 떨어짐 */
+  var OP_FLAP0 = 0.86, OP_FLAP1 = 1.34;      /* 봉투 뚜껑이 위로 젖혀짐 */
+  var OP_SLIDE0 = 1.35, OP_SLIDE1 = 2.20;    /* 접힌 편지지가 스르르 빠져나옴 */
+  var OP_UNFOLD0 = 2.20, OP_SCALE1 = 3.10;   /* 확대하며 삼단 펼치기 */
+  var OP_U1_0 = 2.24, OP_U1_1 = 2.66;        /* 첫 접힘(가운데 패널) */
+  var OP_U2_0 = 2.58, OP_U2_1 = 3.04;        /* 둘째 접힘(아래 패널) */
+  var ENV_X = 220, ENV_Y = 724, ENV_W = 640, ENV_H = 432, ENV_R = 20;
+  var ENV_CX = 540, ENV_CY = 940;
+  var FLAP_H = 250;
+  var PKT_SIDE = 96, PKT_DIP = 228;
+  var SEAL_X = 540, SEAL_Y = 974, SEAL_R = 45;
+  var FOLD_W = 500, FOLD_H = 296, FOLD_X = 290, FOLD_Y0 = 964, FOLD_Y1 = 470;
+  var PAGE_S0 = 500 / 1080;
+  var letterPhase = 'idle';   /* 'idle' | 'opening' | 'writing' | 'done' */
+  var openT = 0;
+  var openFramesDrawn = 0;
+  var opSpecks = null, opGlints = null;
+
+  function opC01(u){ return u < 0 ? 0 : (u > 1 ? 1 : u); }
+  function opSmooth(u){ u = opC01(u); return u * u * (3 - 2 * u); }
+  function opEaseOut(u){ u = opC01(u); var v = 1 - u; return 1 - v * v * v; }
+  function opEaseInOut(u){
+    u = opC01(u);
+    if(u < 0.5) return 4 * u * u * u;
+    var v = -2 * u + 2;
+    return 1 - v * v * v / 2;
+  }
+  function opEaseIn(u){ u = opC01(u); return u * u; }
+
+  function opBuildDecor(){
+    var s = 20261223;
+    function rnd(){ s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; }
+    var i;
+    opSpecks = [];
+    for(i = 0; i < 34; i++){
+      opSpecks.push({ x: 30 + rnd() * 1020, y: 40 + rnd() * 1840, r: 1.6 + rnd() * 2.0,
+                      a: 0.18 + rnd() * 0.32, pe: 2.6 + rnd() * 2.6, ph: rnd() * 6.283, gold: rnd() < 0.4 });
+    }
+    var gp = [[-296, -244, 22, 0.0], [292, -232, 18, 1.4], [-322, 40, 16, 2.5], [322, 36, 20, 3.7],
+              [-240, 240, 18, 1.0], [252, 232, 16, 2.1], [-88, -262, 16, 4.4], [128, -258, 20, 5.3],
+              [24, 268, 15, 3.0], [-206, -220, 13, 5.8], [210, -200, 13, 0.6]];
+    opGlints = [];
+    for(i = 0; i < gp.length; i++){
+      opGlints.push({ ox: gp[i][0], oy: gp[i][1], r: gp[i][2], ph: gp[i][3],
+                      pe: 1.5 + rnd() * 1.1, a: 0.55 + rnd() * 0.35, gold: (i % 3 === 0) });
+    }
+  }
+
+  /* 봉투 주머니(뒷면 양 날개): V자 윗선 + 아래쪽 둥근 모서리 */
+  function opPathPocket(c){
+    c.beginPath();
+    c.moveTo(ENV_X, ENV_Y + PKT_SIDE);
+    c.lineTo(ENV_CX, ENV_Y + PKT_DIP);
+    c.lineTo(ENV_X + ENV_W, ENV_Y + PKT_SIDE);
+    c.lineTo(ENV_X + ENV_W, ENV_Y + ENV_H - ENV_R);
+    c.quadraticCurveTo(ENV_X + ENV_W, ENV_Y + ENV_H, ENV_X + ENV_W - ENV_R, ENV_Y + ENV_H);
+    c.lineTo(ENV_X + ENV_R, ENV_Y + ENV_H);
+    c.quadraticCurveTo(ENV_X, ENV_Y + ENV_H, ENV_X, ENV_Y + ENV_H - ENV_R);
+    c.closePath();
+  }
+
+  /* 봉투 몸체(안쪽 안감): 짙은 와인빛 + 금빛 안쪽 실선 + 위아래 그늘 */
+  function opDrawBody(c){
+    var g = c.createLinearGradient(0, ENV_Y, 0, ENV_Y + ENV_H);
+    g.addColorStop(0, '#7E2434');
+    g.addColorStop(1, '#521220');
+    rr(c, ENV_X, ENV_Y, ENV_W, ENV_H, ENV_R);
+    c.fillStyle = g;
+    c.fill();
+    c.save();
+    rr(c, ENV_X, ENV_Y, ENV_W, ENV_H, ENV_R);
+    c.clip();
+    rr(c, ENV_X + 10, ENV_Y + 10, ENV_W - 20, ENV_H - 20, 12);
+    c.strokeStyle = 'rgba(201,163,90,0.55)';
+    c.lineWidth = 2.5;
+    c.stroke();
+    var sh = c.createLinearGradient(0, ENV_Y, 0, ENV_Y + 92);
+    sh.addColorStop(0, 'rgba(12,4,8,0.62)');
+    sh.addColorStop(1, 'rgba(12,4,8,0)');
+    c.fillStyle = sh;
+    c.fillRect(ENV_X, ENV_Y, ENV_W, 92);
+    var sh2 = c.createLinearGradient(0, ENV_Y + ENV_H - 150, 0, ENV_Y + ENV_H);
+    sh2.addColorStop(0, 'rgba(12,4,8,0)');
+    sh2.addColorStop(1, 'rgba(12,4,8,0.22)');
+    c.fillStyle = sh2;
+    c.fillRect(ENV_X, ENV_Y + ENV_H - 150, ENV_W, 150);
+    c.restore();
+  }
+
+  /* 봉투 뒷면 주머니: 크림빛 종이 + V 윗선 그늘·금빛 선 + 접힘 주름 */
+  function opDrawPocket(c){
+    var g = c.createLinearGradient(0, ENV_Y + PKT_SIDE, 0, ENV_Y + ENV_H);
+    g.addColorStop(0, '#F7EBD3');
+    g.addColorStop(1, '#E3CCA4');
+    c.save();
+    c.shadowColor = 'rgba(18,6,4,0.5)';
+    c.shadowBlur = 12;
+    c.shadowOffsetY = -4;
+    opPathPocket(c);
+    c.fillStyle = g;
+    c.fill();
+    c.restore();
+    c.save();
+    opPathPocket(c);
+    c.clip();
+    c.lineJoin = 'round';
+    c.beginPath();
+    c.moveTo(ENV_X, ENV_Y + PKT_SIDE + 4);
+    c.lineTo(ENV_CX, ENV_Y + PKT_DIP + 4);
+    c.lineTo(ENV_X + ENV_W, ENV_Y + PKT_SIDE + 4);
+    c.strokeStyle = 'rgba(150,120,78,0.34)';
+    c.lineWidth = 7;
+    c.stroke();
+    c.beginPath();
+    c.moveTo(ENV_X, ENV_Y + PKT_SIDE + 13);
+    c.lineTo(ENV_CX, ENV_Y + PKT_DIP + 13);
+    c.lineTo(ENV_X + ENV_W, ENV_Y + PKT_SIDE + 13);
+    c.strokeStyle = 'rgba(201,163,90,0.62)';
+    c.lineWidth = 3;
+    c.stroke();
+    c.beginPath();
+    c.moveTo(ENV_X + 10, ENV_Y + ENV_H - 8);
+    c.lineTo(ENV_CX, ENV_Y + PKT_DIP + 11);
+    c.lineTo(ENV_X + ENV_W - 10, ENV_Y + ENV_H - 8);
+    c.strokeStyle = 'rgba(168,138,96,0.36)';
+    c.lineWidth = 2.2;
+    c.stroke();
+    var sg = c.createLinearGradient(0, ENV_Y + ENV_H - 104, 0, ENV_Y + ENV_H);
+    sg.addColorStop(0, 'rgba(90,60,30,0)');
+    sg.addColorStop(1, 'rgba(90,60,30,0.12)');
+    c.fillStyle = sg;
+    c.fillRect(ENV_X, ENV_Y + ENV_H - 104, ENV_W, 104);
+    c.restore();
+  }
+
+  /* 뚜껑: 닫히면 크림빛 바깥면(아래로 뾰족), 열리면 와인빛 안쪽면(위로 뾰족) */
+  function opDrawFlap(c, th){
+    var cth = Math.cos(th);
+    if(Math.abs(cth) <= 0.012) return;
+    var baseY = ENV_Y + 2;
+    var hgt = FLAP_H * Math.abs(cth);
+    var apexY = th <= Math.PI / 2 ? baseY + hgt : baseY - hgt;
+    var xl = ENV_X + 8, xr = ENV_X + ENV_W - 8;
+    c.beginPath();
+    c.moveTo(xl, baseY);
+    c.lineTo(xr, baseY);
+    c.lineTo(ENV_CX, apexY);
+    c.closePath();
+    var g = c.createLinearGradient(0, baseY, 0, apexY);
+    if(th <= Math.PI / 2){
+      g.addColorStop(0, '#F4E7CE');
+      g.addColorStop(1, '#DEC59E');
+    } else {
+      g.addColorStop(0, '#84283A');
+      g.addColorStop(1, '#581424');
+    }
+    c.fillStyle = g;
+    c.fill();
+    var k = 9;
+    var eyL = baseY + k;
+    var eyA = th <= Math.PI / 2 ? apexY - k * 1.8 : apexY + k * 1.8;
+    c.beginPath();
+    c.moveTo(xl + k * 0.55, eyL);
+    c.lineTo(ENV_CX, eyA);
+    c.lineTo(xr - k * 0.55, eyL);
+    c.strokeStyle = 'rgba(201,163,90,0.72)';
+    c.lineWidth = 2.6;
+    c.lineJoin = 'round';
+    c.stroke();
+  }
+
+  /* 밀랍 씰: 짙은 붉은 원반 + 금빛 테두리 + 금박 별 */
+  function opDrawSeal(c, sc, rot){
+    c.save();
+    c.translate(SEAL_X, SEAL_Y);
+    c.rotate(rot);
+    c.scale(sc, sc);
+    c.save();
+    c.shadowColor = 'rgba(0,0,0,0.42)';
+    c.shadowBlur = 12;
+    c.shadowOffsetY = 6;
+    c.beginPath();
+    c.arc(0, 0, SEAL_R, 0, 6.2832);
+    c.fillStyle = '#9C2434';
+    c.fill();
+    c.restore();
+    var g = c.createRadialGradient(-SEAL_R * 0.34, -SEAL_R * 0.36, SEAL_R * 0.08, 0, 0, SEAL_R);
+    g.addColorStop(0, '#D64C5E');
+    g.addColorStop(0.45, '#A62234');
+    g.addColorStop(1, '#6C1424');
+    c.beginPath();
+    c.arc(0, 0, SEAL_R, 0, 6.2832);
+    c.fillStyle = g;
+    c.fill();
+    var gr = c.createLinearGradient(-SEAL_R, -SEAL_R, SEAL_R, SEAL_R);
+    gr.addColorStop(0, '#EFCF89');
+    gr.addColorStop(1, '#B4863E');
+    c.beginPath();
+    c.arc(0, 0, SEAL_R - 2.6, 0, 6.2832);
+    c.strokeStyle = gr;
+    c.lineWidth = 4.6;
+    c.stroke();
+    c.beginPath();
+    c.arc(0, 0, SEAL_R * 0.72, 0, 6.2832);
+    c.strokeStyle = 'rgba(239,207,137,0.55)';
+    c.lineWidth = 1.6;
+    c.stroke();
+    starPath(c, 0, 0, SEAL_R * 0.46, SEAL_R * 0.46 * 0.42, 5, 0);
+    c.fillStyle = '#EFCF89';
+    c.fill();
+    c.save();
+    c.translate(-SEAL_R * 0.36, -SEAL_R * 0.42);
+    c.scale(1, 0.68);
+    c.beginPath();
+    c.arc(0, 0, SEAL_R * 0.17, 0, 6.2832);
+    c.fillStyle = 'rgba(255,255,255,0.34)';
+    c.fill();
+    c.restore();
+    c.restore();
+  }
+
+  /* 3단으로 접힌 편지지: 맨 위(편지 첫 1/3)만 보이고, 아래로 두 겹 종이 두께가 살짝 보인다 */
+  function opDrawFolded(c, ly){
+    c.save();
+    c.shadowColor = 'rgba(16,6,4,0.5)';
+    c.shadowBlur = 26;
+    c.shadowOffsetY = 14;
+    rr(c, FOLD_X + 2, ly + 8, FOLD_W - 4, FOLD_H, 9);
+    c.fillStyle = '#CEB78E';
+    c.fill();
+    c.restore();
+    rr(c, FOLD_X + 1, ly + 4, FOLD_W - 2, FOLD_H, 9);
+    c.fillStyle = '#E4D0AB';
+    c.fill();
+    c.save();
+    rr(c, FOLD_X, ly, FOLD_W, FOLD_H, 9);
+    c.clip();
+    if(letterImgOk.bg && letterImgBg){
+      c.drawImage(letterImgBg, 0, 0, 1080, 640, FOLD_X, ly, FOLD_W, FOLD_H);
+    } else {
+      c.fillStyle = '#FBF6EC';
+      c.fillRect(FOLD_X, ly, FOLD_W, FOLD_H);
+    }
+    var er = c.createLinearGradient(FOLD_X + FOLD_W - 26, 0, FOLD_X + FOLD_W, 0);
+    er.addColorStop(0, 'rgba(80,52,24,0)');
+    er.addColorStop(1, 'rgba(80,52,24,0.12)');
+    c.fillStyle = er;
+    c.fillRect(FOLD_X + FOLD_W - 26, ly, 26, FOLD_H);
+    var eb = c.createLinearGradient(0, ly + FOLD_H - 22, 0, ly + FOLD_H);
+    eb.addColorStop(0, 'rgba(80,52,24,0)');
+    eb.addColorStop(1, 'rgba(80,52,24,0.10)');
+    c.fillStyle = eb;
+    c.fillRect(FOLD_X, ly + FOLD_H - 22, FOLD_W, 22);
+    c.restore();
+  }
+
+  /* 접힌 편지지가 화면 가운데로 확대되며 위아래 접힘 선을 따라 펼쳐진다 */
+  function opDrawUnfold(c, t){
+    var progS = opEaseInOut((t - OP_UNFOLD0) / (OP_SCALE1 - OP_UNFOLD0));
+    var s = PAGE_S0 + (1 - PAGE_S0) * progS;
+    var prog = (s - PAGE_S0) / (1 - PAGE_S0);
+    var xp = 540 - 540 * s;
+    var yp = FOLD_Y1 * (1 - prog);
+    var u1 = opEaseInOut((t - OP_U1_0) / (OP_U1_1 - OP_U1_0));
+    var u2 = opEaseInOut((t - OP_U2_0) / (OP_U2_1 - OP_U2_0));
+    var pw = 1080 * s;
+    var ph = 640 * s;
+    var ys = [yp, yp + ph, yp + ph + ph * u1];
+    var hs = [ph, ph * u1, ph * u2];
+    var x0i = Math.floor(xp + 1e-6), x1i = Math.ceil(xp + pw - 1e-6);
+    var ye = [Math.floor(ys[0] + 1e-6), Math.floor(ys[1] + 1e-6), Math.floor(ys[2] + 1e-6),
+              Math.ceil(ys[2] + hs[2] - 1e-6)];
+    var tw = Math.max(1, x1i - x0i);
+    var y0i = Math.max(0, ye[0]), y1i = Math.min(1920, ye[3]);
+    /* 평평해질수록 옅어지는 종이 그림자 */
+    var shA = 0.55 * Math.pow(Math.max(0, 1 - prog), 1.25);
+    if(shA > 0.01 && y1i > y0i){
+      c.save();
+      c.shadowColor = 'rgba(6,2,1,' + shA.toFixed(3) + ')';
+      c.shadowBlur = 44;
+      c.shadowOffsetY = 18;
+      c.fillStyle = 'rgba(8,3,2,' + shA.toFixed(3) + ')';
+      c.fillRect(x0i, y0i, tw, y1i - y0i);
+      c.restore();
+    }
+    for(var i = 0; i < 3; i++){
+      var hi = hs[i];
+      var ya = Math.max(0, ye[i]), yb = Math.min(1920, ye[i + 1]);
+      var th = yb - ya;
+      if(hi <= 0.6 || th < 1) continue;
+      if(letterImgOk.bg && letterImgBg){
+        c.drawImage(letterImgBg, 0, i * 640, 1080, 640, x0i, ya, tw, th);
+      } else {
+        c.fillStyle = '#FBF6EC';
+        c.fillRect(x0i, ya, tw, th);
+      }
+      /* 접힘 선 근처 그늘 + 반짝이는 접힘 선 (펼쳐질수록 사라짐) */
+      if(i > 0 && hi < ph - 1){
+        var uu = ph > 0 ? (hi / ph) : 1;
+        var gh = Math.max(6, 0.20 * th);
+        var gs = c.createLinearGradient(0, ya, 0, ya + gh);
+        gs.addColorStop(0, 'rgba(66,38,24,' + (0.30 * (1 - uu)).toFixed(3) + ')');
+        gs.addColorStop(1, 'rgba(66,38,24,0)');
+        c.fillStyle = gs;
+        c.fillRect(x0i, ya, tw, gh);
+        c.fillStyle = 'rgba(248,230,190,' + (0.55 * (1 - uu)).toFixed(3) + ')';
+        c.fillRect(x0i, ya, tw, 2);
+      }
+    }
+  }
+
+  /* 오프닝 한 프레임 (t: 0 ~ OPEN_T) */
+  function drawOpening(t){
+    if(!lctx || !letterCanvas) return;
+    var c = lctx;
+    var k = letterCanvas.width / 1080;
+    c.setTransform(k, 0, 0, k, 0, 0);
+    c.globalAlpha = 1;
+    if(!opSpecks) opBuildDecor();
+    var i;
+
+    /* 1) 따뜻한 어두운 크림·소프트 와인빛 겨울 배경 */
+    var bgGrad = c.createLinearGradient(0, 0, 0, 1920);
+    bgGrad.addColorStop(0, '#170B11');
+    bgGrad.addColorStop(0.42, '#401F20');
+    bgGrad.addColorStop(0.72, '#2C1419');
+    bgGrad.addColorStop(1, '#11070B');
+    c.fillStyle = bgGrad;
+    c.fillRect(0, 0, 1080, 1920);
+    var glowG = c.createRadialGradient(540, 900, 0, 540, 900, 900);
+    glowG.addColorStop(0, 'rgba(140,88,58,0.55)');
+    glowG.addColorStop(0.55, 'rgba(92,54,36,0.22)');
+    glowG.addColorStop(1, 'rgba(60,30,24,0)');
+    c.fillStyle = glowG;
+    c.fillRect(0, 0, 1080, 1920);
+    var vig = c.createRadialGradient(540, 960, 300, 540, 960, 1160);
+    vig.addColorStop(0, 'rgba(0,0,0,0)');
+    vig.addColorStop(0.6, 'rgba(0,0,0,0.14)');
+    vig.addColorStop(1, 'rgba(0,0,0,0.52)');
+    c.fillStyle = vig;
+    c.fillRect(0, 0, 1080, 1920);
+
+    /* 2) 떠다니는 작은 먼지 별 (은은한 반짝임) */
+    var spFade = opSmooth(t / 0.35);
+    for(i = 0; i < opSpecks.length; i++){
+      var sp = opSpecks[i];
+      var ss = 0.55 + 0.45 * Math.sin(6.2832 * t / sp.pe + sp.ph);
+      var sa = sp.a * ss * spFade;
+      if(sa <= 0.015) continue;
+      var spy = sp.y - 12 * t;
+      c.fillStyle = sp.gold ? 'rgba(252,222,152,1)' : 'rgba(255,238,205,1)';
+      c.globalAlpha = sa * 0.35;
+      c.beginPath(); c.arc(sp.x, spy, sp.r * 2.6, 0, 6.2832); c.fill();
+      c.globalAlpha = sa;
+      c.beginPath(); c.arc(sp.x, spy, sp.r, 0, 6.2832); c.fill();
+    }
+    c.globalAlpha = 1;
+
+    /* 3) 봉투 뒤 은은한 온기 */
+    var glowI = (0.42 + 0.10 * Math.sin(6.2832 * t / 2.6)) * opSmooth((t - 0.02) / 0.55);
+    glowI *= (1 - 0.55 * opSmooth((t - 2.25) / 0.9));
+    if(glowI > 0.01){
+      var wg = c.createRadialGradient(540, 920, 60, 540, 920, 580);
+      wg.addColorStop(0, 'rgba(128,76,44,' + (0.75 * glowI).toFixed(3) + ')');
+      wg.addColorStop(0.6, 'rgba(96,54,30,' + (0.32 * glowI).toFixed(3) + ')');
+      wg.addColorStop(1, 'rgba(70,36,24,0)');
+      c.fillStyle = wg;
+      c.fillRect(0, 0, 1080, 1920);
+    }
+
+    /* 4) 봉투 등장 변환 (살짝 작고 기울어 있다가 제자리로) */
+    var ap = opEaseOut(Math.min(1, t / 0.55));
+    var settle = opSmooth((t - 0.36) / 0.38);
+    var esc = 0.90 + 0.118 * ap - 0.018 * settle;
+    var ety = 34 * (1 - opEaseOut(Math.min(1, t / 0.60)));
+    var erot = (-2.4 * Math.PI / 180) * (1 - opEaseOut(Math.min(1, t / 0.62)));
+    var ealpha = opSmooth(t / 0.34);
+    var th;
+    if(t < OP_FLAP0) th = 0;
+    else if(t >= OP_FLAP1) th = Math.PI;
+    else th = Math.PI * opEaseInOut((t - OP_FLAP0) / (OP_FLAP1 - OP_FLAP0));
+
+    if(ealpha > 0.01){
+      c.save();
+      c.translate(ENV_CX, ENV_CY + ety);
+      c.rotate(erot);
+      c.scale(esc, esc);
+      c.translate(-ENV_CX, -ENV_CY);
+      c.globalAlpha = ealpha;
+
+      /* 열린 뚜껑은 봉투 뒤쪽으로 젖혀져 몸체보다 먼저 */
+      if(th > Math.PI / 2) opDrawFlap(c, th);
+
+      /* 몸체(안감) + 부드러운 바깥 그림자 */
+      c.save();
+      c.shadowColor = 'rgba(0,0,0,' + (0.55 * ealpha).toFixed(3) + ')';
+      c.shadowBlur = 46;
+      c.shadowOffsetY = 24;
+      opDrawBody(c);
+      c.restore();
+
+      /* 5) 접힌 편지지 꺼내기: 뒤쪽 안감과 앞쪽 주머니 사이 */
+      if(t >= OP_SLIDE0 && t < OP_UNFOLD0){
+        var pSlide = opEaseOut((t - OP_SLIDE0) / (OP_SLIDE1 - OP_SLIDE0));
+        var ly = FOLD_Y0 + (FOLD_Y1 - FOLD_Y0) * pSlide;
+        var lrot = (-3 * Math.PI / 180) * (1 - pSlide) * (1 - pSlide);
+        c.save();
+        c.beginPath();
+        c.rect(0, 0, 1080, ENV_Y + ENV_H);
+        c.clip();
+        if(Math.abs(lrot) > 1e-4){
+          c.translate(FOLD_X + FOLD_W / 2, ly + FOLD_H / 2);
+          c.rotate(lrot);
+          c.translate(-(FOLD_X + FOLD_W / 2), -(ly + FOLD_H / 2));
+        }
+        opDrawFolded(c, ly);
+        c.restore();
+      }
+
+      opDrawPocket(c);
+
+      /* 닫히거나 젖혀지는 중인 뚜껑은 주머니 위 */
+      if(th <= Math.PI / 2) opDrawFlap(c, th);
+
+      /* 6) 밀랍 씰: 살짝 들썩이다 톡 떨어짐 */
+      if(t < OP_SEAL1){
+        var scS = 1, scA = 1, sRot = 0;
+        if(t >= OP_SEAL0){
+          var q = (t - OP_SEAL0) / (OP_SEAL1 - OP_SEAL0);
+          scS = 1 + 0.16 * opEaseOut(Math.min(1, q / 0.35)) - 1.16 * opEaseIn(opC01((q - 0.25) / 0.75));
+          scA = 1 - opSmooth((q - 0.35) / 0.65);
+          sRot = (16 * Math.PI / 180) * opEaseIn(opC01(q / 0.8));
+        }
+        if(scA > 0.01){
+          c.globalAlpha = ealpha * scA;
+          opDrawSeal(c, scS, sRot);
+        }
+      }
+      c.restore();
+    }
+    c.globalAlpha = 1;
+
+    /* 7) 씰이 떨어질 때의 금빛 링 + 반짝이 */
+    if(t >= OP_SEAL0 + 0.02 && t < OP_SEAL0 + 0.46){
+      var qb = (t - (OP_SEAL0 + 0.02)) / 0.44;
+      var qe = opEaseOut(qb);
+      c.beginPath();
+      c.arc(SEAL_X, SEAL_Y, SEAL_R * 0.85 + 36 * qe, 0, 6.2832);
+      c.strokeStyle = 'rgba(255,226,156,' + (0.75 * Math.pow(1 - qb, 1.6)).toFixed(3) + ')';
+      c.lineWidth = 3;
+      c.stroke();
+      for(i = 0; i < 10; i++){
+        var ang = i * (6.2832 / 10) + 0.35 * Math.sin(i * 3.1);
+        var dist = 20 + (58 + 14 * ((i * 37) % 11) / 10) * qe;
+        var px = SEAL_X + Math.cos(ang) * dist * 1.12;
+        var py = SEAL_Y + Math.sin(ang) * dist * 0.92 + 26 * qb * qb;
+        var pr = 3.4 * (1 - 0.55 * qb);
+        c.fillStyle = 'rgba(255,220,140,1)';
+        c.globalAlpha = Math.max(0, Math.pow(1 - qb, 1.5) * 0.85);
+        c.beginPath(); c.arc(px, py, pr, 0, 6.2832); c.fill();
+      }
+      c.globalAlpha = 1;
+    }
+
+    /* 8) 봉투 둘레 은은한 반짝임 */
+    if(t > 0.05){
+      var gEnv = opSmooth((t - 0.05) / 0.45) * (1 - opSmooth((t - 2.15) / 0.35));
+      if(gEnv > 0.01){
+        for(i = 0; i < opGlints.length; i++){
+          var gl = opGlints[i];
+          var sg = Math.max(0, Math.sin(6.2832 * t / gl.pe + gl.ph));
+          var sgf = 0.35 + 0.65 * Math.pow(sg, 1.5);
+          var ga = gl.a * sgf * gEnv;
+          if(ga <= 0.03) continue;
+          var gx = ENV_CX + gl.ox * esc;
+          var gy = ENV_CY + gl.oy * esc + ety;
+          c.globalAlpha = ga;
+          c.fillStyle = gl.gold ? 'rgba(250,216,138,1)' : 'rgba(255,240,208,1)';
+          letterSparkle(gx, gy, gl.r * (0.7 + 0.3 * sgf), 0.16);
+        }
+        c.globalAlpha = 1;
+      }
+    }
+
+    /* 9) 접힌 편지지가 확대되며 펼쳐져 1080×1920 편지지로 안착 */
+    if(t >= OP_UNFOLD0) opDrawUnfold(c, t);
+    c.globalAlpha = 1;
+  }
+
+  function drawLetterFrame(t){
+    if(!lctx || !letterCanvas) return;
+    var k = letterCanvas.width / LETTER_W;
+    lctx.setTransform(k, 0, 0, k, 0, 0);
+    lctx.globalAlpha = 1;
+    if(letterBase && letterBase.width){
+      lctx.drawImage(letterBase, 0, 0, LETTER_W, LETTER_H);
+    } else {
+      lctx.fillStyle = '#FBF6EC';
+      lctx.fillRect(0, 0, LETTER_W, LETTER_H);
+    }
+    letterNibOn = false;
+    if(letterImgOk.ink && letterImgInk){
+      for(var i=0; i<LETTER_LINES.length; i++){
+        var L = LETTER_LINES[i];
+        if(t < L.t0) break;
+        if(t >= L.t1) continue;
+        var p = (t - L.t0) / (L.t1 - L.t0);
+        if(p < 0) p = 0;
+        if(p > 1) p = 1;
+        var fx = letterSample(L.fx, p);
+        drawLetterLine(L, fx);
+        drawLetterNib(L, p, fx, t);
+        break;
+      }
+    }
+    drawLetterTwinkle(t);
+  }
+
+  function letterTick(now){
+    if(!letterRunning) return;
+    if(!letterLastTs) letterLastTs = now;
+    var dt = Math.min(0.05, Math.max(0, (now - letterLastTs) / 1000));
+    letterLastTs = now;
+    /* 오프닝(봉투 → 편지 꺼내기 → 펼치기)이 끝나면 곧바로 13줄 손글씨가 이어진다. */
+    if(letterPhase === 'opening'){
+      openT += dt;
+      if(openT >= OPEN_T){
+        openT = OPEN_T;
+        letterPhase = 'writing';
+        letterT = 0; letterDoneCount = 0;
+        letterNibOn = false;
+        rebuildLetterBase();
+        drawLetterFrame(0);
+      } else {
+        drawOpening(openT);
+        openFramesDrawn++;
+      }
+      if(letterRunning) letterRaf = requestAnimationFrame(letterTick);
+      return;
+    }
+    letterT += dt;
+    var changed = false;
+    while(letterDoneCount < LETTER_LINES.length && letterT >= LETTER_LINES[letterDoneCount].t1 - 1e-9){
+      letterDoneCount++;
+      changed = true;
+    }
+    if(changed) rebuildLetterBase();
+    if(letterT >= LETTER_TOTAL){
+      letterT = LETTER_TOTAL;
+      letterDoneCount = LETTER_LINES.length;
+      rebuildLetterBase();
+      letterRunning = false;
+      letterRaf = 0;
+      letterPhase = 'done';
+      drawLetterFrame(letterT);
+      return;
+    }
+    drawLetterFrame(letterT);
+    if(letterRunning) letterRaf = requestAnimationFrame(letterTick);
+  }
+
+  function startLetter(){
+    if(!letterCanvas || !lctx) return;
+    if(letterRaf && window.cancelAnimationFrame){ try { window.cancelAnimationFrame(letterRaf); } catch(e){} }
+    letterRaf = 0;
+    letterT = 0; letterDoneCount = 0; letterLastTs = 0;
+    openT = 0; letterPhase = 'opening';
+    letterRunning = true;
+    letterNibOn = false;
+    resizeLetterCanvas();
+    drawOpening(0);
+    openFramesDrawn = 1;
+    letterRaf = requestAnimationFrame(letterTick);
+  }
+  function replayLetter(){
+    letterReplays++;
+    startLetter();
+  }
+  function stopLetter(){
+    letterRunning = false;
+    if(letterRaf && window.cancelAnimationFrame){ try { window.cancelAnimationFrame(letterRaf); } catch(e){} }
+    letterRaf = 0;
+    letterNibOn = false;
+    if(letterPhase !== 'done') letterPhase = 'idle';
+  }
+  function onLetterResize(){
+    if(!letterBase) return;
+    resizeLetterCanvas();
+    if(letterPhase === 'opening') drawOpening(openT);
+    else if(letterRunning) drawLetterFrame(letterT);
+  }
+
+  /* ================= 시작 ================= */
+  function init(){
+    var cfg = getCfg();
+    goal = cfg.goal;
+    muted = cfg.muted;
+    chosenChar = savedCharOrNull();
+    charType = chosenChar || cfg.char;
+    updateMuteUI();
+    renderTitle();
+    renderCharChoice();
+    renderMiniChar();
+    updateHud();
+    initBgm();
+    loadLetterImages();
+    if(!AC) $('btnMute').hidden = true;
+  }
+
+  on($('btnMute'), 'click', toggleMute);
+  on($('charGirl'), 'click', function(){ pickChar('girl'); });
+  on($('charBoy'), 'click', function(){ pickChar('boy'); });
+  on($('btnCharNext'), 'click', confirmChar);
+  on($('btnHelpYes'), 'click', startGame);
+  on($('scr-thanks'), 'click', function(){ goGift(); });
+  on($('btnGiftGet'), 'click', function(){ goGift(); });
+  on($('btnGiftBox'), 'click', openGift);
+  on($('btnEditTitle'), 'click', openSheet);
+  on($('btnRetry'), 'click', startGame);
+  on($('btnLetterReplay'), 'click', replayLetter);
+  on($('btnRestart'), 'click', goStep1);
+  on(window, 'resize', onLetterResize);
+  on($('btnSaveSettings'), 'click', saveSettings);
+  on($('btnCloseSheet'), 'click', closeSheet);
+  on($('sheetBackdrop'), 'click', closeSheet);
+  on($('btnShareCopy'), 'click', function(){ copyText(buildShareUrl()); });
+
+  init();
+
+  /* 테스트용 창구 (실제 동작에는 관여하지 않음) */
+  window.__xmas = {
+    state: function(){
+      return {
+        phase: phase, score: score, goal: goal, elapsed: elapsed,
+        gw: GW, gh: GH, items: items.slice(),
+        catcherX: catcher.x, catcherTarget: catcher.target, hit: catcher.hit,
+        muted: muted, hasAudio: !!AC, catchEnabled: catchEnabled,
+        char: charType, chosenChar: chosenChar, fxParts: fxParts.length,
+        musicMode: musicMode, musicVolume: (bgm ? bgm.volume : 0), summerVolume: (summer ? summer.volume : 0),
+        bgmPaused: (bgm ? !!bgm.paused : true), summerPaused: (summer ? !!summer.paused : true),
+        letterT: letterT, letterRunning: letterRunning, letterDone: letterDoneCount,
+        letterReplays: letterReplays, letterNibOn: letterNibOn,
+        letterHasBg: letterImgOk.bg, letterHasInk: letterImgOk.ink,
+        letterPhase: letterPhase, openT: openT, openFrames: openFramesDrawn
+      };
+    },
+    items: function(){ return items.slice(); },
+    spawn: function(kind, x){ return spawnItem(kind || 'gift', x); },
+    spawnRandom: function(){ return spawnItem(null, 195); },
+    setTarget: function(x){ catcher.target = clamp(x, 52, Math.max(52, GW - 52)); },
+    setCatchEnabled: function(v){ catchEnabled = !!v; },
+    setSpawning: function(v){ spawnHold = !v; },
+    clearItems: function(){ items = []; },
+    skipTo: function(sec){ if(phase === 'running') elapsed = Math.max(elapsed, sec); },
+    cfg: function(){ return getCfg(); },
+    shareUrl: function(){ return buildShareUrl(); }
+  };
+})();
+</script>
+</body>
+</html>

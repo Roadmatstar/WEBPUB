@@ -942,11 +942,13 @@ window.DD_CARD = {"W":1080,"H":1920,"LX":20,"LY":257,"LW":1040,"LH":1406,"CW":88
   function charName(c){ return CHAR_NAME[c] || CHAR_NAME.doyul; }
   function charVoc(c){ return CHAR_VOC[c] || CHAR_VOC.doyul; }
   /* ================= 캐릭터 일러스트 (게임 속 보따리 캐릭터와 같은 색·같은 모양) ================= */
-  /* 도율: 루돌프 뿔 머리띠·빨간 코·초록 스웨터 / 다율: 산타 모자·빨간 외투 */
+  /* 도율: 남자아이 — 루돌프 뿔 머리띠·빨간 코·초록 스웨터·빨간 목도리
+     다율: 여자아이 — 산타 모자·밤색 양갈래 머리와 리본·빨간 플레어 원피스·초록 목도리 */
   var CHAR_LOOK = {
     doyul: { hair:'#5A3423', outfit:'#2E7D52', trim:'#FFF4DC', scarf:'#C2283B', legs:'#4A3B2C', hat:'#B22234', hairStyle:'boy', hatStyle:'rudolph',
              bg0:'#2C6E5A', bg1:'#102E25', halo:'rgba(255,236,190,0.30)' },
-    dayul: { hair:'#4A2E1E', outfit:'#C2283B', trim:'#FFF8EC', scarf:'#2E7D52', legs:'#2F5D6B', hat:'#D32F3F', hairStyle:'boy', hatStyle:'santa',
+    dayul: { hair:'#6B3D22', outfit:'#C2283B', trim:'#FFF8EC', scarf:'#2E7D52', legs:'#F1E2CC', hat:'#D32F3F', hairStyle:'girl', hatStyle:'santa',
+             ribbon:'#F0455A', ribbonKnot:'#FFD86B',
              bg0:'#7C2F3D', bg1:'#3A141F', halo:'rgba(255,236,190,0.30)' }
   };
   function charLook(which){
@@ -974,50 +976,78 @@ window.DD_CARD = {"W":1080,"H":1920,"LX":20,"LY":257,"LW":1040,"LH":1406,"CW":88
     rr(c, -14, base + 72, 13, 4, 2); c.fill();
     rr(c, 1, base + 72, 13, 4, 2); c.fill();
 
-    /* 옷 */
+    /* 옷: 도율은 초록 스웨터, 다율은 아래로 퍼지는 빨간 플레어 원피스 + 흰 털 밑단 */
     c.fillStyle = col.outfit;
-    c.beginPath();
-    c.moveTo(-15, base + 38);
-    c.quadraticCurveTo(-19, base + 50, -16, base + 64);
-    c.lineTo(16, base + 64);
-    c.quadraticCurveTo(19, base + 50, 15, base + 38);
-    c.quadraticCurveTo(0, base + 32, -15, base + 38);
-    c.closePath(); c.fill();
-    c.fillStyle = col.trim;
-    rr(c, -16, base + 58, 32, 7, 3); c.fill();
-    c.fillStyle = '#F3D48A';
-    c.beginPath(); c.arc(0, base + 48, 2.4, 0, 6.283); c.fill();
+    if(col.hairStyle === 'girl'){
+      c.beginPath();
+      c.moveTo(-15, base + 38);
+      c.quadraticCurveTo(-18, base + 48, -21, base + 64);
+      c.lineTo(21, base + 64);
+      c.quadraticCurveTo(18, base + 48, 15, base + 38);
+      c.quadraticCurveTo(0, base + 32, -15, base + 38);
+      c.closePath(); c.fill();
+      c.fillStyle = col.trim;
+      rr(c, -22, base + 59, 44, 6.5, 3.2); c.fill();
+      c.fillStyle = '#F3D48A';
+      c.beginPath(); c.arc(0, base + 46, 2.3, 0, 6.283); c.fill();
+      c.beginPath(); c.arc(0, base + 53, 2.1, 0, 6.283); c.fill();
+    } else {
+      c.beginPath();
+      c.moveTo(-15, base + 38);
+      c.quadraticCurveTo(-19, base + 50, -16, base + 64);
+      c.lineTo(16, base + 64);
+      c.quadraticCurveTo(19, base + 50, 15, base + 38);
+      c.quadraticCurveTo(0, base + 32, -15, base + 38);
+      c.closePath(); c.fill();
+      c.fillStyle = col.trim;
+      rr(c, -16, base + 58, 32, 7, 3); c.fill();
+      c.fillStyle = '#F3D48A';
+      c.beginPath(); c.arc(0, base + 48, 2.4, 0, 6.283); c.fill();
+    }
 
     /* 목도리 */
     c.fillStyle = col.scarf;
     rr(c, -14, base + 36, 28, 8, 4); c.fill();
     rr(c, 6, base + 41, 8, 12, 3); c.fill();
 
-    /* 머리카락(뒤) */
+    /* 머리카락(뒤): 다율은 양갈래 머리(얼굴 양옆으로 풍성하게 내려오는 두 갈래) */
     if(col.hairStyle === 'girl'){
       c.fillStyle = col.hair;
-      c.beginPath(); c.arc(-17, headY + 7, 6.5, 0, 6.283); c.fill();
-      c.beginPath(); c.arc(17, headY + 7, 6.5, 0, 6.283); c.fill();
       c.beginPath(); c.arc(0, headY + 1, 17.5, 0, 6.283); c.fill();
+      /* 왼쪽 양갈래 */
+      c.beginPath();
+      c.moveTo(-14, headY - 5);
+      c.quadraticCurveTo(-24, headY - 7, -27, headY + 3);
+      c.quadraticCurveTo(-29, headY + 13, -24.5, headY + 19);
+      c.quadraticCurveTo(-19, headY + 23, -16, headY + 16);
+      c.quadraticCurveTo(-14, headY + 8, -13, headY - 2);
+      c.closePath(); c.fill();
+      /* 오른쪽 양갈래 */
+      c.beginPath();
+      c.moveTo(14, headY - 5);
+      c.quadraticCurveTo(24, headY - 7, 27, headY + 3);
+      c.quadraticCurveTo(29, headY + 13, 24.5, headY + 19);
+      c.quadraticCurveTo(19, headY + 23, 16, headY + 16);
+      c.quadraticCurveTo(14, headY + 8, 13, headY - 2);
+      c.closePath(); c.fill();
     }
 
     /* 얼굴 */
     c.fillStyle = '#FBD9B8';
     c.beginPath(); c.arc(0, headY, 14.5, 0, 6.283); c.fill();
 
-    /* 머리카락(앞) */
+    /* 머리카락(앞): 다율은 둥근 앞머리, 도율은 뾰족한 앞머리 */
     c.fillStyle = col.hair;
     if(col.hairStyle === 'girl'){
       c.beginPath();
-      c.moveTo(-14, headY - 3);
-      c.quadraticCurveTo(-12, headY - 16, 0, headY - 16);
-      c.quadraticCurveTo(12, headY - 16, 14, headY - 3);
-      c.quadraticCurveTo(8, headY - 9, 0, headY - 8);
-      c.quadraticCurveTo(-8, headY - 9, -14, headY - 3);
+      c.moveTo(-15, headY - 2);
+      c.quadraticCurveTo(-16, headY - 17, 0, headY - 18);
+      c.quadraticCurveTo(16, headY - 17, 15, headY - 2);
+      c.quadraticCurveTo(12, headY - 8, 8, headY - 10);
+      c.quadraticCurveTo(5, headY - 5, 2, headY - 11);
+      c.quadraticCurveTo(-2, headY - 6, -5, headY - 11);
+      c.quadraticCurveTo(-10, headY - 8, -15, headY - 2);
       c.closePath(); c.fill();
-      c.fillStyle = '#F3D48A';
-      c.beginPath(); c.arc(-18, headY + 1, 2, 0, 6.283); c.fill();
-      c.beginPath(); c.arc(18, headY + 1, 2, 0, 6.283); c.fill();
     } else {
       c.beginPath();
       c.moveTo(-14, headY - 2);
@@ -1030,6 +1060,20 @@ window.DD_CARD = {"W":1080,"H":1920,"LX":20,"LY":257,"LW":1040,"LH":1406,"CW":88
       c.lineTo(-7, headY - 9);
       c.quadraticCurveTo(-12, headY - 7, -14, headY - 2);
       c.closePath(); c.fill();
+    }
+
+    /* 다율: 양갈래 머리끈 리본(빨간 나비 리본 + 금색 매듭) — 산타 모자 아래 양옆으로 쏙 */
+    if(col.hairStyle === 'girl'){
+      var rb = col.ribbon || '#F0455A';
+      var rk = col.ribbonKnot || '#FFD86B';
+      c.fillStyle = rb;
+      c.beginPath(); c.arc(-24.5, headY - 0.5, 3.4, 0, 6.283); c.fill();
+      c.beginPath(); c.arc(-23.5, headY + 6, 3.4, 0, 6.283); c.fill();
+      c.beginPath(); c.arc(24.5, headY - 0.5, 3.4, 0, 6.283); c.fill();
+      c.beginPath(); c.arc(23.5, headY + 6, 3.4, 0, 6.283); c.fill();
+      c.fillStyle = rk;
+      c.beginPath(); c.arc(-20.6, headY + 2.8, 2, 0, 6.283); c.fill();
+      c.beginPath(); c.arc(20.6, headY + 2.8, 2, 0, 6.283); c.fill();
     }
 
     /* 모자: 도율은 루돌프 뿔 머리띠, 다율은 산타 모자 */
@@ -1066,17 +1110,40 @@ window.DD_CARD = {"W":1080,"H":1920,"LX":20,"LY":257,"LW":1040,"LH":1406,"CW":88
       c.beginPath(); c.arc(12, headY - 25, 4.2, 0, 6.283); c.fill();
     }
 
-    /* 표정 */
-    c.fillStyle = '#3A2A20';
-    c.beginPath(); c.arc(-5, headY + 1, 2, 0, 6.283); c.fill();
-    c.beginPath(); c.arc(5, headY + 1, 2, 0, 6.283); c.fill();
-    c.fillStyle = 'rgba(242,155,155,0.75)';
-    c.beginPath(); c.arc(-9, headY + 5, 2.6, 0, 6.283); c.fill();
-    c.beginPath(); c.arc(9, headY + 5, 2.6, 0, 6.283); c.fill();
-    c.strokeStyle = '#A05A44';
-    c.lineWidth = 1.6;
-    c.lineCap = 'round';
-    c.beginPath(); c.arc(0, headY + 5, 4, 0.15 * Math.PI, 0.85 * Math.PI); c.stroke();
+    /* 표정: 다율은 속눈썹 있는 또렷한 눈 + 동그란 분홍 볼터치 + 활짝 웃는 입 */
+    if(col.hairStyle === 'girl'){
+      c.fillStyle = '#3A2A20';
+      c.beginPath(); c.arc(-5.3, headY + 1.2, 2.5, 0, 6.283); c.fill();
+      c.beginPath(); c.arc(5.3, headY + 1.2, 2.5, 0, 6.283); c.fill();
+      c.fillStyle = 'rgba(255,255,255,0.92)';
+      c.beginPath(); c.arc(-6, headY + 0.4, 0.85, 0, 6.283); c.fill();
+      c.beginPath(); c.arc(4.6, headY + 0.4, 0.85, 0, 6.283); c.fill();
+      c.strokeStyle = '#3A2A20';
+      c.lineWidth = 1.4;
+      c.lineCap = 'round';
+      c.beginPath(); c.moveTo(-7.5, headY - 0.6); c.lineTo(-9, headY - 2.2); c.stroke();
+      c.beginPath(); c.moveTo(7.5, headY - 0.6); c.lineTo(9, headY - 2.2); c.stroke();
+      c.fillStyle = 'rgba(255,138,152,0.88)';
+      c.beginPath(); c.arc(-9.6, headY + 5.8, 3.1, 0, 6.283); c.fill();
+      c.beginPath(); c.arc(9.6, headY + 5.8, 3.1, 0, 6.283); c.fill();
+      c.fillStyle = '#C9584F';
+      c.beginPath(); c.arc(0, headY + 5.2, 3.7, 0, Math.PI); c.closePath(); c.fill();
+      c.strokeStyle = '#A54840';
+      c.lineWidth = 1.2;
+      c.lineCap = 'round';
+      c.beginPath(); c.arc(0, headY + 5.2, 3.7, 0, Math.PI); c.stroke();
+    } else {
+      c.fillStyle = '#3A2A20';
+      c.beginPath(); c.arc(-5, headY + 1, 2, 0, 6.283); c.fill();
+      c.beginPath(); c.arc(5, headY + 1, 2, 0, 6.283); c.fill();
+      c.fillStyle = 'rgba(242,155,155,0.75)';
+      c.beginPath(); c.arc(-9, headY + 5, 2.6, 0, 6.283); c.fill();
+      c.beginPath(); c.arc(9, headY + 5, 2.6, 0, 6.283); c.fill();
+      c.strokeStyle = '#A05A44';
+      c.lineWidth = 1.6;
+      c.lineCap = 'round';
+      c.beginPath(); c.arc(0, headY + 5, 4, 0.15 * Math.PI, 0.85 * Math.PI); c.stroke();
+    }
 
     if(col.hatStyle === 'rudolph'){
       /* 루돌프 빨간 코 */
@@ -1094,15 +1161,23 @@ window.DD_CARD = {"W":1080,"H":1920,"LX":20,"LY":257,"LW":1040,"LH":1406,"CW":88
       c.beginPath(); c.moveTo(-14, base + 42); c.lineTo(-40, rimY + 24); c.stroke();
       c.beginPath(); c.moveTo(14, base + 42); c.lineTo(40, rimY + 24); c.stroke();
     } else if(arms === 'down'){
-      /* 두 팔: 살짝 벌리고 내린 벙어리장갑 인사 자세 */
+      /* 두 팔: 살짝 벌리고 내린 벙어리장갑 인사 자세 (다율은 플레어 치마를 피해 조금 더 바깥으로) */
       c.strokeStyle = col.outfit;
       c.lineWidth = 8;
       c.lineCap = 'round';
-      c.beginPath(); c.moveTo(-14, base + 42); c.quadraticCurveTo(-25, base + 46, -25, base + 57); c.stroke();
-      c.beginPath(); c.moveTo(14, base + 42); c.quadraticCurveTo(25, base + 46, 25, base + 57); c.stroke();
-      c.fillStyle = col.trim;
-      c.beginPath(); c.arc(-25, base + 61, 4.8, 0, 6.283); c.fill();
-      c.beginPath(); c.arc(25, base + 61, 4.8, 0, 6.283); c.fill();
+      if(col.hairStyle === 'girl'){
+        c.beginPath(); c.moveTo(-14, base + 42); c.quadraticCurveTo(-28, base + 44, -29, base + 51); c.stroke();
+        c.beginPath(); c.moveTo(14, base + 42); c.quadraticCurveTo(28, base + 44, 29, base + 51); c.stroke();
+        c.fillStyle = col.trim;
+        c.beginPath(); c.arc(-29, base + 55, 4.6, 0, 6.283); c.fill();
+        c.beginPath(); c.arc(29, base + 55, 4.6, 0, 6.283); c.fill();
+      } else {
+        c.beginPath(); c.moveTo(-14, base + 42); c.quadraticCurveTo(-25, base + 46, -25, base + 57); c.stroke();
+        c.beginPath(); c.moveTo(14, base + 42); c.quadraticCurveTo(25, base + 46, 25, base + 57); c.stroke();
+        c.fillStyle = col.trim;
+        c.beginPath(); c.arc(-25, base + 61, 4.8, 0, 6.283); c.fill();
+        c.beginPath(); c.arc(25, base + 61, 4.8, 0, 6.283); c.fill();
+      }
     }
   }
 
